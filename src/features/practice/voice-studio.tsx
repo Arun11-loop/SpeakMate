@@ -1,0 +1,268 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import { Icon } from "@/components/icon";
+import { VoiceOrb } from "@/components/voice-orb";
+import {
+  configurationToSearchParams,
+  difficultyOptions,
+  technicalAudienceOptions,
+  type LanguagePreference,
+  type PracticeConfiguration,
+  type PracticeScenario,
+} from "@/features/practice/scenarios";
+import { useVoicePractice } from "@/features/practice/use-voice-practice";
+import type { VoiceSessionState } from "@/features/practice/session-machine";
+
+const stateCopy: Record<VoiceSessionState, string> = {
+  idle: "Ready. Choose voice practice or the typed alternative.",
+  "requesting-permission": "Waiting for your browser’s microphone permission.",
+  listening: "Listening for your response with browser speech recognition.",
+  processing: "Waiting for the browser to finalize this response.",
+  speaking: "The browser is speaking the prompt. Recognition is stopped during prompt playback.",
+  closing: "Your practice is complete. A short closing message is playing.",
+  paused: "Paused. Your response and listening time are kept; resume or mark it complete.",
+  completed: "Practice finished. Review or correct your responses below.",
+  error: "Voice practice stopped. Review the message and retry or switch to typing.",
+  typing: "Typed response mode. No microphone is active.",
+};
+
+function formatClock(milliseconds: number): string {
+  const seconds = Math.floor(Math.max(0, milliseconds) / 1000);
+  return `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`;
+}
+
+function formatListeningTime(milliseconds: number): string {
+  const seconds = milliseconds / 1000;
+  return seconds < 60 ? `${seconds.toFixed(1)} sec` : `${Math.floor(seconds / 60)} min ${Math.floor(seconds % 60)} sec`;
+}
+
+function languagePreferenceLabel(language: LanguagePreference): string {
+  return language === "english"
+    ? "English · speech set to en-IN"
+    : "English with Kannada assistance · preference only; not implemented. Speech is set to en-IN.";
+}
+
+export function VoiceStudio({
+  scenario,
+  configuration,
+}: {
+  scenario: PracticeScenario;
+  configuration: PracticeConfiguration;
+}) {
+  const practice = useVoicePractice(scenario);
+  const [showPermissionDetails, setShowPermissionDetails] = useState(false);
+  const params = configurationToSearchParams(configuration);
+  const support = difficultyOptions.find((item) => item.id === configuration.difficulty);
+  const audience = configuration.technicalAudience
+    ? technicalAudienceOptions.find((item) => item.id === configuration.technicalAudience)
+    : undefined;
+  const canStartVoice = practice.capabilitiesChecked && practice.capabilities.recognition && practice.capabilities.microphonePermission;
+  const canPause = ["listening", "speaking", "typing"].includes(practice.sessionState);
+  const canRepeat = ["listening", "paused", "speaking", "typing"].includes(practice.sessionState);
+  const canFinish = !["idle", "completed", "closing"].includes(practice.sessionState);
+  const canMarkVoiceResponseDone = practice.mode === "voice" && ["listening", "paused", "error"].includes(practice.sessionState);
+
+  function submitTypedResponse(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    practice.submitTypedResponse();
+  }
+
+  return (
+    <section aria-labelledby="studio-title" className="voice-studio">
+      <div className="voice-studio__header">
+        <div>
+          <p className="eyebrow">Scripted browser practice · no generative AI</p>
+          <h1 id="studio-title">{scenario.title}{" "}<span>Studio</span></h1>
+          <p className="voice-studio__objective">{scenario.objective}</p>
+        </div>
+        <Link className="studio-edit-link" href={`/practice?${params.toString()}`}>
+          <Icon name="chevron-right" /> Edit setup
+        </Link>
+      </div>
+
+      <div className="voice-studio__configuration" aria-label="Selected practice configuration">
+        <span><strong>Suggested practice duration</strong> {scenario.durationMinutes} min</span>
+        <span className="voice-studio__support-setting"><strong>Support preference</strong> {support?.label}<small>{support?.support} Coaching cues are not active in this studio.</small></span>
+        <span><strong>Language</strong> {languagePreferenceLabel(configuration.language)}</span>
+        {audience ? <span><strong>Audience</strong> {audience.label}</span> : null}
+      </div>
+
+      <div className="voice-studio__privacy" role="note">
+        <Icon name="mic" />
+        <p>
+          Starting voice practice requests microphone permission. Browser speech recognition may send audio to an external speech service; whether processing is local depends on your browser. SpeakMate does not save audio. Transcripts stay in this page session and are cleared when you leave.
+        </p>
+        <button
+          aria-expanded={showPermissionDetails}
+          className="privacy-details-toggle"
+          onClick={() => setShowPermissionDetails((shown) => !shown)}
+          type="button"
+        >
+          {showPermissionDetails ? "Hide details" : "How voice works"}
+        </button>
+        {showPermissionDetails ? (
+          <p className="voice-studio__privacy-details">
+            SpeakMate briefly requests browser microphone access after you choose Start, then stops the permission-check stream. Browser speech recognition handles live listening. The app only keeps recognized text in memory; it does not record or upload an audio file.
+          </p>
+        ) : null}
+      </div>
+
+      <div className="voice-studio__grid">
+        <section aria-labelledby="current-prompt-title" className="current-prompt-card">
+          <div className="current-prompt-card__meta">
+            <span className="eyebrow">Prompt {practice.promptIndex + 1} of {practice.promptCount}</span>
+            <span className="duration-pill">{scenario.focus}</span>
+          </div>
+          <h2 id="current-prompt-title">Your prompt</h2>
+          <p>{practice.activePrompt}</p>
+          <span className="current-prompt-card__note">A scripted scenario prompt. The next prompt does not depend on your answer.</span>
+        </section>
+
+        <section aria-label="Live practice controls" className="voice-console">
+          <VoiceOrb sessionState={practice.sessionState} variant="studio" />
+          <div className="voice-session-metrics">
+            <div><span>Actual session duration</span><strong>{formatClock(practice.sessionElapsedMs)}</strong></div>
+            <div><span>Total listening duration</span><strong>{formatListeningTime(practice.listeningDurationMs)}</strong></div>
+          </div>
+          <p aria-live="polite" className={`voice-state-message voice-state-message--${practice.sessionState}`}>
+            <span aria-hidden="true" /> {stateCopy[practice.sessionState]}
+          </p>
+
+          {practice.sessionState === "idle" || practice.sessionState === "error" ? (
+            <div className="voice-control-stack">
+              <button
+                className="button button--primary voice-control-button"
+                disabled={!canStartVoice}
+                onClick={practice.startVoicePractice}
+                type="button"
+              >
+                <Icon className="icon" name="mic" />
+                {!practice.capabilitiesChecked ? "Checking browser support…" : canStartVoice ? "Start voice practice" : "Voice recognition unavailable"}
+              </button>
+              <button className="button button--outline voice-control-button" onClick={practice.startTypedPractice} type="button">
+                Use typed practice
+              </button>
+              {!canStartVoice && practice.capabilitiesChecked ? (
+                <p className="voice-support-note">
+                  This browser does not expose both Web Speech recognition and microphone permission controls. You can still complete this practice by typing.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {canMarkVoiceResponseDone || canPause || practice.sessionState === "paused" || canRepeat || canFinish ? (
+            <div className="voice-controls">
+              {canMarkVoiceResponseDone ? (
+                <button
+                  className="button button--primary voice-done-button"
+                  disabled={["paused", "error"].includes(practice.sessionState) && !practice.canCompleteVoiceResponse}
+                  onClick={practice.doneSpeaking}
+                  type="button"
+                >
+                  Done Speaking
+                </button>
+              ) : null}
+              {canPause ? <button className="button button--outline" onClick={practice.pauseSession} type="button">Pause</button> : null}
+              {practice.sessionState === "paused" ? <button className="button button--primary" onClick={practice.resumeSession} type="button">Resume</button> : null}
+              {canRepeat ? <button className="button button--outline" onClick={practice.repeatCurrentPrompt} type="button">Repeat prompt</button> : null}
+              {canFinish ? <button className="button button--text" onClick={practice.finishPractice} type="button">Finish early</button> : null}
+            </div>
+          ) : null}
+
+          {practice.sessionState === "closing" ? (
+            <p aria-live="polite" className="voice-complete-note"><Icon name="spark" /> That’s the end of this practice. Take a moment with your words. You can start another session whenever you’re ready.</p>
+          ) : null}
+
+          {practice.sessionState === "completed" ? (
+            <div className="voice-completion-panel" role="status">
+              <p className="voice-complete-note"><Icon name="check" /> That’s the end of this practice. Take a moment with your words. You can start another session whenever you’re ready.</p>
+              <p className="voice-completion-panel__duration">Actual session: {formatClock(practice.sessionElapsedMs)} · Suggested practice: {scenario.durationMinutes} min</p>
+              <button className="button button--primary voice-control-button" onClick={practice.startAnotherSession} type="button">
+                Start another session <Icon className="icon" name="arrow-up-right" />
+              </button>
+            </div>
+          ) : null}
+        </section>
+
+        <div className="voice-practice-column">
+          {practice.errorMessage ? <p className="voice-error" role="alert">{practice.errorMessage}</p> : null}
+          {practice.notice ? <p className="voice-notice" role="status">{practice.notice}</p> : null}
+
+          {practice.sessionState === "typing" ? (
+            <form className="typed-response-form" onSubmit={submitTypedResponse}>
+              <label htmlFor="typed-response">Your typed response</label>
+              <p id="typed-response-note">Typed text is kept separate from browser-recognized speech and is not counted as measured speech.</p>
+              <textarea
+                aria-describedby="typed-response-note"
+                autoComplete="off"
+                id="typed-response"
+                onChange={(event) => practice.setDraft(event.currentTarget.value)}
+                placeholder="Write your response in your own words…"
+                rows={4}
+                value={practice.draft}
+              />
+              <button className="button button--primary" disabled={!practice.draft.trim()} type="submit">
+                Save response and continue <Icon className="icon" name="arrow-up-right" />
+              </button>
+            </form>
+          ) : null}
+
+          <section aria-labelledby="transcript-title" className="transcript-panel">
+            <div className="transcript-panel__heading">
+              <div>
+                <p className="eyebrow">Your words</p>
+                <h2 id="transcript-title">Transcript</h2>
+              </div>
+              <span className="transcript-count">{practice.transcripts.length} {practice.transcripts.length === 1 ? "response" : "responses"}</span>
+            </div>
+            {practice.finalTranscript || practice.interimTranscript ? (
+              <div aria-live="polite" aria-atomic="false" className="live-transcript">
+                <span className="transcript-source transcript-source--live">Current browser recognition · en-IN</span>
+                {practice.finalTranscript ? <p>{practice.finalTranscript}</p> : null}
+                {practice.interimTranscript ? <p className="live-transcript__interim">{practice.interimTranscript}</p> : null}
+              </div>
+            ) : null}
+            {practice.transcripts.length === 0 && !practice.finalTranscript && !practice.interimTranscript ? (
+              <p className="transcript-empty">Finalized responses will appear here. Recognition errors can be reviewed and corrected before you leave.</p>
+            ) : null}
+            <div className="transcript-list">
+              {practice.transcripts.map((entry, index) => (
+                <article className="transcript-entry" key={entry.id}>
+                  <div className="transcript-entry__meta">
+                    <span>Response {index + 1} · prompt {entry.promptIndex + 1}</span>
+                    <span className={`transcript-source${entry.source === "typed" ? " transcript-source--typed" : ""}`}>
+                      {entry.source === "speech" ? `Browser speech recognition · en-IN${entry.corrected ? " · corrected" : ""}` : "Typed response · not measured speech"}
+                    </span>
+                  </div>
+                  <p className="transcript-entry__prompt">{entry.prompt}</p>
+                  {entry.source === "speech" && entry.corrected && entry.originalText ? (
+                    <p className="transcript-original-text">Original recognition: {entry.originalText}</p>
+                  ) : null}
+                  <label className="transcript-edit-label" htmlFor={`transcript-${entry.id}`}>
+                    {entry.source === "speech" ? "Review or correct recognized text" : "Review or edit typed response"}
+                  </label>
+                  <textarea
+                    aria-label={`Edit response to prompt ${entry.promptIndex + 1}`}
+                    id={`transcript-${entry.id}`}
+                    onChange={(event) => practice.editTranscript(entry.id, event.currentTarget.value)}
+                    rows={Math.max(2, Math.min(6, Math.ceil(entry.text.length / 74)))}
+                    value={entry.text}
+                  />
+                  {entry.source === "speech" ? (
+                    <span className="transcript-listening-time">Actual listening time for this response: {formatListeningTime(entry.listeningDurationMs)}</span>
+                  ) : null}
+                </article>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+      <div className="voice-studio__footer-note">
+        <Icon name="spark" />
+        <p>This studio runs on browser speech APIs and predefined prompts. It does not use generative AI, provide coaching or speech scoring, or save session data after you leave.</p>
+      </div>
+    </section>
+  );
+}

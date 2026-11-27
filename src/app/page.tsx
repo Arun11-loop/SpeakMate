@@ -1,46 +1,13 @@
+import Link from "next/link";
 import { FeatureCard, type Feature } from "@/components/feature-card";
 import { GrowthLoop } from "@/components/growth-loop";
 import { Icon } from "@/components/icon";
-import { ScenarioCard, type Scenario } from "@/components/scenario-card";
+import { ScenarioCard } from "@/components/scenario-card";
 import { SectionHeading } from "@/components/section-heading";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { VoiceOrb } from "@/components/voice-orb";
-
-const scenarios: Scenario[] = [
-  {
-    number: "01",
-    title: "Campus Interview",
-    audience: "Tell your story",
-    description: "Shape clear, grounded answers about your skills, choices and ambitions.",
-    icon: "briefcase",
-    tone: "lavender",
-  },
-  {
-    number: "02",
-    title: "Technical Project",
-    audience: "Make ideas clear",
-    description: "Explain your decisions and trade-offs to people with different backgrounds.",
-    icon: "layers",
-    tone: "teal",
-  },
-  {
-    number: "03",
-    title: "Everyday Conversation",
-    audience: "Find your flow",
-    description: "Practice introductions, networking and the small moments at work.",
-    icon: "chat",
-    tone: "rose",
-  },
-  {
-    number: "04",
-    title: "Classroom Discussion",
-    audience: "Share your thinking",
-    description: "Bring questions, reasoning and ideas into the conversation with confidence.",
-    icon: "book-open",
-    tone: "amber",
-  },
-];
+import { practiceScenarios } from "@/features/practice/scenarios";
 
 const features: Feature[] = [
   {
@@ -89,9 +56,9 @@ function ScenarioSection() {
           <p className="section-aside">Four familiar places to begin.<br />More confidence, one conversation at a time.</p>
         </div>
         <div className="scenario-grid">
-          {scenarios.map((scenario) => <ScenarioCard key={scenario.number} scenario={scenario} />)}
+          {practiceScenarios.map((scenario) => <ScenarioCard key={scenario.id} scenario={scenario} />)}
         </div>
-        <p className="preview-note"><span /> Scenario practice is part of the product direction. Interactive sessions are not available in this preview.</p>
+        <p className="preview-note"><span /> Choose a scenario to try browser speech practice with predefined prompts. Generative AI and speech scoring are not used.</p>
       </div>
     </section>
   );
@@ -159,9 +126,9 @@ export default function Home() {
                 Build confidence for interviews, classrooms and conversations at work—while keeping your words and choices your own.
               </p>
               <div className="hero__actions">
-                <a className="button button--primary" href="#scenarios">
+                <Link className="button button--primary" href="/practice">
                   Start speaking <Icon className="icon" name="arrow-up-right" />
-                </a>
+                </Link>
                 <a className="text-link" href="#growth-loop">Explore the Growth Loop <span aria-hidden="true">↓</span></a>
               </div>
               <div className="hero__signals" aria-label="Design priorities">
@@ -186,8 +153,8 @@ export default function Home() {
           <div className="page-container closing-cta__inner">
             <p className="eyebrow">The next conversation is yours</p>
             <h2 id="closing-title">Give your knowledge<br />room to <em>be heard.</em></h2>
-            <a className="button button--primary" href="#scenarios">Choose a moment to practice <Icon className="icon" name="arrow-up-right" /></a>
-            <p className="closing-cta__note">A quiet preview today. A more confident voice, one step at a time.</p>
+            <Link className="button button--primary" href="/practice">Choose a moment to practice <Icon className="icon" name="arrow-up-right" /></Link>
+            <p className="closing-cta__note">Browser-based practice with predefined prompts. A more confident voice, one step at a time.</p>
           </div>
         </section>
       </main>
