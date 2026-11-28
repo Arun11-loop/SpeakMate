@@ -50,9 +50,13 @@ export function extractLiveCoachQuestions(
   for (const message of messages) {
     if (message.role === "coach") {
       const cleaned = message.text.trim();
-      if (cleaned) lastCoachQuestion = cleaned;
-    } else if (message.role === "learner" && lastCoachQuestion) {
-      map[message.id] = lastCoachQuestion;
+      // A missing coach transcription breaks the association; do not guess.
+      lastCoachQuestion = cleaned || undefined;
+    } else if (message.role === "learner") {
+      if (lastCoachQuestion) map[message.id] = lastCoachQuestion;
+      // A coach turn may be context for the immediately following response only.
+      // Do not attach stale context to later unpaired learner turns.
+      lastCoachQuestion = undefined;
     }
   }
 

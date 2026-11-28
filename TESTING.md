@@ -400,3 +400,17 @@ Run `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm audit
 5. Test keyboard access and narrow viewports. Do not claim full accessibility compliance or a real feedback test until these checks are actually performed.
 
 Feedback is text-based and client-reported measurements are not independently verified. Exact quote matching does not guarantee the semantic accuracy of AI advice. No real API calls are required by automated tests.
+
+## Phase 5 Growth Loop acceptance (pending local execution)
+
+The new `growth-loop.test.ts` suite covers exact prompt matching, source eligibility, completed vs incomplete entries, edits and original metrics, same-question comparisons, typed alternatives, insufficient filler samples, distinct responses and transfer prompts. The existing feedback suite also covers stale coach context and short-reply instructions. The implementation adds no dependencies. Run the full `npm test`, `npm run lint`, `npm run typecheck`, and keyless `npm run build` before committing. No real microphone, browser UI, or Gemini calls have been performed by the patch author.
+
+Manual checks (use `http://127.0.0.1:3000` with a supported browser):
+
+1. Without credentials, complete the first scripted question with voice; press Done Speaking, finish the session and wait for closing playback. Open Growth Loop; confirm the original first response is the reference and the selected rule-based goal is shown.
+2. Start the voice retry, speak to the same question, press Done Speaking, review/correct the text and accept. Verify the original recognized counts, filler rate and WPM against the comparison; short filler samples must be unavailable. No positive/negative skill score is inferred.
+3. Start transfer; confirm a different scenario-specific prompt, no new answer or hints, and an optional self-review after completion. Check microphone cleanup and absence of additional Gemini requests.
+4. Repeat using typed fallback; check no speech deltas for typed or mixed input. Finish early or cancel during recording; no incomplete sample should be accepted and microphone/playback must stop. Retry with a fresh prompt state.
+5. Edit the original transcript or change scenario, language, audience or mode; the prior Growth Loop and any outstanding feedback should be discarded. Restarting a drill must not reuse its previous transcript.
+6. With optional AI feedback enabled and explicit consent, confirm the selected AI goal is carried into the loop. From a completed Gemini Live review, confirm the starting response is a separate browser calibration, not the original Live metrics. Verify the fixed same-question retry and transfer work without another Gemini request.
+7. Check keyboard controls, narrow viewport wrapping and readability. Confirm no raw transcript data or credentials enter localStorage, sessionStorage or the network through the drill implementation. Browser speech services may independently process audio.

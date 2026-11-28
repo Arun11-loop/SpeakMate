@@ -23,6 +23,7 @@ import {
   type PublicFeedbackConfig,
 } from "./feedback-client";
 import { buildRuleBasedCoaching } from "./rule-based-coaching";
+import { GrowthLoopPanel } from "../growth/growth-loop-panel";
 
 type FeedbackRequestStatus = "idle" | "loading" | "success" | "error";
 
@@ -47,6 +48,7 @@ type FeedbackPanelProps = {
   analytics: SessionSpeechAnalytics;
   coachQuestions?: Readonly<Record<string, string>>;
   initialPublicConfig?: PublicFeedbackConfig | null;
+  growthReady?: boolean;
 };
 
 export function PersonalizedFeedbackPanel(props: FeedbackPanelProps) {
@@ -63,6 +65,7 @@ function SessionFeedbackPanel({
   analytics,
   coachQuestions,
   initialPublicConfig = null,
+  growthReady = true,
 }: FeedbackPanelProps) {
   const [fetchedConfig, setFetchedConfig] = useState<PublicFeedbackConfig | null>(null);
   const publicConfig = initialPublicConfig ?? fetchedConfig;
@@ -90,8 +93,9 @@ function SessionFeedbackPanel({
         attempt,
         transcripts,
         analytics,
+        practiceMode,
       }),
-    [analytics, attempt, configuration, scenario, sessionId, transcripts],
+    [analytics, attempt, configuration, scenario, sessionId, transcripts, practiceMode],
   );
 
   useEffect(() => {
@@ -288,13 +292,13 @@ function SessionFeedbackPanel({
               <p>{feedback.improvementGoal.successCriteria}</p>
             </article>
             <article className="feedback-growth-card">
-              <p className="eyebrow">Independent retry challenge</p>
+              <p className="eyebrow">Suggested next challenge</p>
               <strong>{feedback.retryChallenge.focus}</strong>
               <p>{feedback.retryChallenge.prompt}</p>
             </article>
           </div>
 
-          <p className="feedback-panel__limitations">Feedback is based on submitted text, which may include learner edits or recognition errors, not acoustic pronunciation or accent assessment. {feedback.limitationsNote}</p>
+          <p className="feedback-panel__limitations">Feedback is based on submitted text, which may include edits or recognition errors. It is not an acoustic or accent assessment.</p>
         </div>
       ) : (
         <>
@@ -377,7 +381,7 @@ function SessionFeedbackPanel({
               <p>{ruleBasedCoaching.technique.description}</p>
             </article>
             <article className="feedback-growth-card">
-              <p className="eyebrow">Retry challenge</p>
+              <p className="eyebrow">Suggested next challenge</p>
               <strong>{ruleBasedCoaching.retryChallenge.focus}</strong>
               <p>{ruleBasedCoaching.retryChallenge.prompt}</p>
             </article>
@@ -385,6 +389,15 @@ function SessionFeedbackPanel({
           <p className="feedback-panel__limitations">{ruleBasedCoaching.limitationsNote}</p>
         </section>
       ) : null}
+      {hasUsableEvidence && <GrowthLoopPanel
+        scenario={scenario}
+        practiceMode={practiceMode}
+        transcripts={transcripts}
+        goal={feedback?.improvementGoal ?? ruleBasedCoaching.improvementGoal}
+        technique={feedback?.technique ?? ruleBasedCoaching.technique}
+        guidanceSource={feedback ? "AI-assessed" : "rule-based"}
+        ready={growthReady && status !== "loading"}
+      />}
     </section>
   );
 }

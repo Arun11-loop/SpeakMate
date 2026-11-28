@@ -61,6 +61,7 @@ describe("completed session analysis rendering", () => {
     expect(markup).toContain("Estimated speaking pace");
     expect(markup).toContain("I made a useful plan for the team");
     expect(markup).toContain("160 WPM");
+    expect(markup).toContain("Wait until the current session or feedback request has finished.");
   });
 
   it("shows valid measurements when only one response was completed", () => {
@@ -70,6 +71,7 @@ describe("completed session analysis rendering", () => {
     expect(markup).toContain("1 completed response");
     expect(markup).toContain("8</strong>");
     expect(markup).not.toContain("Speech analysis unavailable");
+    expect(markup).toContain("Start Growth Loop");
   });
 
   it("renders an informative unavailable-data state when no speech was captured", () => {
@@ -79,6 +81,7 @@ describe("completed session analysis rendering", () => {
     expect(markup).toContain("Practice Complete");
     expect(markup).toContain("Speech analysis unavailable");
     expect(markup).toContain("No finalized browser-recognized speech");
+    expect(markup).not.toContain("Start Growth Loop");
     expect(markup).toContain("Unavailable");
   });
 

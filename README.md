@@ -36,6 +36,12 @@ The Studio defaults to **Browser Practice**. Select **Gemini Live AI Coach** onl
 
 Browser and Gemini Live reviews include credential-free rule-based coaching. To try optional AI feedback locally, set `GEMINI_FEEDBACK_ENABLED=true` in the ignored `.env.local`, with the existing Gemini API key and local issuer secret. Restart the dev server. After completing a response, review the transcript, enter the separate local secret, read the Google data-use notice, and consent before requesting feedback. Original recognized and corrected text, coach prompts and session-wide measurements are sent; incomplete response text is excluded. Editing a transcript resets feedback and consent. The feedback is qualitative and text-based; pronunciation and confidence are not assessed. Production remains keyless, with no public AI issuer or feedback endpoint. Actual feedback model access and browser behavior require manual verification.
 
+## Growth Loop (Phase 5)
+
+After a completed session, review the coaching, then select **Start Growth Loop**. Browser Practice reuses an eligible completed answer to the first scripted question. If none exists, collect a new starting response. Gemini Live has dynamic questions and different transcription/timing, so its review launches a separate browser-speech calibration (after coaching), not a direct Live-versus-browser comparison. The chosen AI or rule-based goal and technique stay fixed for the loop. Retry the same question with one scripted prompt and no new coaching cues, compare the two completed responses, and apply the technique to a different scenario-specific question. The suggested AI challenge remains advisory; the same-question comparison deliberately uses a fixed task.
+
+The comparison uses only original browser-recognized words, definite fillers per 100 words (minimum 15 recognized words per displayed sample), and estimated listening-based pace where available. More words, a faster pace, or fewer recognized fillers are not automatically improvements. Typed and mixed-mode responses can be reviewed but do not produce speech deltas. A transfer self-review is a learner reflection, not proof of mastery. No raw audio, transcripts, goals or results are persisted; edits to the source session and navigation clear the loop. The drill uses browser speech APIs, which may need internet, and works without Gemini credentials (typed fallback available).
+
 ## Verify
 
 ```bash

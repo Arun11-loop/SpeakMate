@@ -329,14 +329,16 @@ export function createPracticeSessionResult(input: SessionResultInput): Practice
   };
 }
 
-export function selectRuleBasedSuggestion(analytics: SessionSpeechAnalytics): RuleBasedSuggestion {
+export function selectRuleBasedSuggestion(analytics: SessionSpeechAnalytics, recognitionSource: "browser" | "gemini" = "browser"): RuleBasedSuggestion {
+  const provider = recognitionSource === "gemini" ? "Gemini transcription" : "Browser recognition";
+  const wordLabel = recognitionSource === "gemini" ? "Gemini-transcribed" : "browser-recognized";
   if (analytics.completedSpeechWordCount === null || analytics.completedSpeechWordCount < MIN_WORDS_FOR_SESSION_FEEDBACK) {
     return {
       ruleId: "insufficient-speech",
       title: "Try a longer spoken response",
       evidence: analytics.completedSpeechWordCount === null
         ? "There is not enough finalized speech in a completed response for this analysis."
-        : `The browser recognized ${analytics.completedSpeechWordCount} words in completed speech; this session uses ${MIN_WORDS_FOR_SESSION_FEEDBACK} words as a minimum for pace and filler feedback.`,
+        : `${provider} captured ${analytics.completedSpeechWordCount} words in completed speech; this session uses ${MIN_WORDS_FOR_SESSION_FEEDBACK} words as a minimum for pace and filler feedback.`,
       action: "On your next turn, add one more supporting detail so there is more recognized speech to review.",
     };
   }
@@ -345,8 +347,8 @@ export function selectRuleBasedSuggestion(analytics: SessionSpeechAnalytics): Ru
     return {
       ruleId: "filler-frequency",
       title: "Experiment with intentional pauses",
-      evidence: `Browser recognition found ${analytics.completedSpeechFillerCount ?? 0} definite filler words in ${analytics.completedSpeechWordCount} completed-response words (${analytics.completedSpeechFillerOccurrencesPer100Words.toFixed(1)} per 100).`,
-      action: "Try a short breath between ideas and review what the browser recognizes in another attempt.",
+      evidence: `${provider} found ${analytics.completedSpeechFillerCount ?? 0} definite filler words in ${analytics.completedSpeechWordCount} completed-response words (${analytics.completedSpeechFillerOccurrencesPer100Words.toFixed(1)} per 100).`,
+      action: `Try a short breath between ideas and review what ${recognitionSource === "gemini" ? "Gemini transcription" : "browser recognition"} captures in another attempt.`,
     };
   }
 
@@ -362,7 +364,7 @@ export function selectRuleBasedSuggestion(analytics: SessionSpeechAnalytics): Ru
   return {
     ruleId: "example-structure",
     title: "Make one point concrete",
-    evidence: `This attempt contains ${analytics.completedSpeechWordCount} browser-recognized words in completed responses, and the measured transcript did not trigger the other rules.`,
+    evidence: `This attempt contains ${analytics.completedSpeechWordCount} ${wordLabel} words in completed responses, and the measured transcript did not trigger the other rules.`,
     action: "In another attempt, state one key point and support it with a specific example from your experience, then compare the transcript with what you intended to say.",
   };
 }

@@ -31,11 +31,17 @@ The plan keeps the prototype runnable without paid services or credentials. A ph
 - Count words, conservative filler words and potential filler phrases from original browser-recognized text; estimate speaking pace only where enough finalized speech and measured listening time are available.
 - Separate typed responses, corrected transcript text, incomplete responses, completed listening time, and unassigned listening time.
 - Show a responsive post-session analysis with response details, methodology, unavailable states, and one transparent rule-based practice suggestion.
-- Keep a typed result model for baseline and retry attempts and a future comparison contract. Results remain in memory; the full Speak → Analyze → Coach → Retry → Compare → Transfer loop is not implemented.
+- Keep a typed result model for baseline and retry attempts and a future comparison contract. Results remain in memory; the controlled retry/compare/transfer implementation is described in Phase 5 below.
 
 **Acceptance:** completed or early-finished sessions produce a result from actual session data; typed text and corrections do not affect speech measurements; invalid, missing, zero, incomplete, or too-short values never create fabricated metrics; rule triggers are disclosed as prototype prompts, not universal targets. Vitest, lint, TypeScript, production build and dependency audits pass; real-browser speech behavior still requires manual validation.
 
-## Phase 5 — Adaptive difficulty and communication transfer
+## Phase 5 — Controlled Growth Loop (implementation, local verification pending)
+
+- Start from either completed review, select the active coaching goal/technique, and use a single fixed browser question for a reference and independent retry. Reuse an eligible first scripted response; otherwise collect a separately labeled post-coaching calibration, including after Gemini Live.
+- Compare comparable original recognition measurements; preserve unavailable values and typed/text-only review. Offer a fresh scenario-specific transfer prompt and an explicitly self-reported reflection. All state is page-local; no credentials or extra provider requests are required.
+- Acceptance: complete voice and typed paths, compare same-question samples, reject incomplete/mismatched samples, check cleanup/cancellation, ensure the goal and session remain isolated, and complete transfer without claiming verified mastery. Run full Vitest/lint/typecheck/build locally before merging.
+
+### Subsequent adaptive difficulty and communication transfer extensions (not implemented here)
 
 - Add adjustable hints, complexity, time pressure, and coaching depth, then reduce assistance as learners progress.
 - Include engineering-to-nontechnical explanation scenarios and English–Kannada support for instructions or scaffolding.

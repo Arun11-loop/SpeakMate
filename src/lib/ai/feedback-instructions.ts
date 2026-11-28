@@ -42,6 +42,7 @@ export function buildFeedbackSystemInstruction(request: FeedbackRequestPayload):
     "",
     "COACHING RULES:",
     "- Provide 1 to 2 strengths and 1 to 2 prioritized improvements. Explain what worked, why an improvement matters, and what to practice next.",
+    "- Interpret short replies with their associated coach question. Do not criticize yes/no answers to closed questions, greetings, acknowledgments or requests for help merely for being short. If question context is missing or ambiguous, avoid judging relevance or specificity from that reply alone.",
     "- Recommend one practical communication technique suited to the scenario and evidence, such as: Problem -> Action -> Result, Situation -> Task -> Action -> Result, Point -> Reason -> Example -> Point, or Explain technical concepts through simple analogies.",
     "- Do NOT write a full ideal answer for the learner to memorize.",
     "- Provide one specific improvementGoal and one independent retryChallenge that the learner can attempt on their next try.",

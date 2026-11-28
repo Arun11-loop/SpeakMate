@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getScenario } from "@/features/practice/scenarios";
 import { analyzePracticeSession } from "@/features/practice/session-analytics";
-import { buildFeedbackRequestPayload, feedbackIsolationKey, hasCompletedFeedbackEvidence, parseFeedbackApiResponse, sanitizedFeedbackApiError } from "./feedback-client";
+import { buildFeedbackRequestPayload, extractLiveCoachQuestions, feedbackIsolationKey, hasCompletedFeedbackEvidence, parseFeedbackApiResponse, sanitizedFeedbackApiError } from "./feedback-client";
 import { buildRuleBasedCoaching } from "./rule-based-coaching";
 import { validateAndGroundFeedbackResponse, validateFeedbackRequest } from "@/lib/ai/feedback-contract";
 import { buildFeedbackSystemInstruction, buildFeedbackUserPrompt } from "@/lib/ai/feedback-instructions";
@@ -104,5 +104,30 @@ describe("evidence validation and fallback", () => {
     expect(coaching).toMatchObject({ source: "rule-based", sessionId: input.sessionId });
     expect(coaching.retryChallenge.prompt).toBe(scenario.initialPrompt);
     expect(sanitizedFeedbackApiError(429, { error: { code: "GEMINI_QUOTA_EXHAUSTED", message: "private provider detail" } })).not.toContain("private provider detail");
+  });
+});
+
+
+describe("conversational context and mode-specific coaching", () => {
+  it("only associates an available coach turn with the next learner reply", () => {
+    expect(extractLiveCoachQuestions([
+      { id: "coach-1", role: "coach", text: "Did you test it?" },
+      { id: "reply-1", role: "learner", text: "Yes." },
+      { id: "reply-2", role: "learner", text: "I also tried a second approach." },
+      { id: "coach-2", role: "coach", text: "What happened?" },
+      { id: "coach-empty", role: "coach", text: " " },
+      { id: "reply-3", role: "learner", text: "It worked." },
+    ])).toEqual({ "reply-1": "Did you test it?" });
+  });
+  it("instructs the AI not to penalize appropriate closed-question answers", () => {
+    expect(buildFeedbackSystemInstruction(feedbackRequest())).toContain("Do not criticize yes/no answers to closed questions");
+  });
+  it("labels Live coaching evidence as Gemini transcription", () => {
+    const input = feedbackInput();
+    const transcripts = [{ ...feedbackTranscript, recognitionSource: "gemini" as const, durationUnavailable: true as const }];
+    const scenario = getScenario(input.configuration.scenarioId)!;
+    const result = buildRuleBasedCoaching({ ...input, practiceMode: "gemini-live", scenario, transcripts, analytics: analyzePracticeSession({ transcripts }) });
+    expect(result.evidence.toLowerCase()).toContain("gemini transcription");
+    expect(result.evidence).not.toContain("browser-recognized");
   });
 });

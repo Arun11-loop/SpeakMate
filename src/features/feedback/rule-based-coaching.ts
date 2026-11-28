@@ -85,8 +85,9 @@ export function buildRuleBasedCoaching(input: {
   attempt: SessionAttempt;
   transcripts: readonly TranscriptEntry[];
   analytics: SessionSpeechAnalytics;
+  practiceMode?: "browser" | "gemini-live";
 }): RuleBasedCoaching {
-  const suggestion = selectRuleBasedSuggestion(input.analytics);
+  const suggestion = selectRuleBasedSuggestion(input.analytics, input.practiceMode === "gemini-live" ? "gemini" : "browser");
   const audience = input.configuration.technicalAudience
     ? technicalAudienceOptions.find((item) => item.id === input.configuration.technicalAudience)
     : undefined;

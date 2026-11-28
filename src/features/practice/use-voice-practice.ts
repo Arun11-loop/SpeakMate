@@ -84,10 +84,10 @@ function isFatalRecognitionError(error: string): boolean {
     error === "language-not-supported";
 }
 
-export function useVoicePractice(scenario: PracticeScenario) {
+export function useVoicePractice(scenario: PracticeScenario, singlePrompt?: string) {
   const prompts = useMemo(
-    () => [scenario.initialPrompt, ...scenario.followUpPrompts],
-    [scenario.followUpPrompts, scenario.initialPrompt],
+    () => singlePrompt === undefined ? [scenario.initialPrompt, ...scenario.followUpPrompts] : [singlePrompt],
+    [scenario.followUpPrompts, scenario.initialPrompt, singlePrompt],
   );
   const promptsRef = useRef(prompts);
 

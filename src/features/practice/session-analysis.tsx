@@ -3,7 +3,7 @@
 import { Icon } from "../../components/icon";
 import { PersonalizedFeedbackPanel } from "../feedback/personalized-feedback-panel";
 import type { PracticeConfiguration, PracticeScenario } from "./scenarios";
-import { selectRuleBasedSuggestion, type PracticeSessionResult } from "./session-analytics";
+import type { PracticeSessionResult } from "./session-analytics";
 import type { TranscriptEntry } from "./transcript";
 import type { VoiceSessionState } from "./session-machine";
 
@@ -38,6 +38,7 @@ export function SessionAnalysis({
   result,
   transcripts,
   priorAttemptCount,
+  growthReady = true,
   onEditTranscript,
   onStartAnotherSession,
 }: {
@@ -46,6 +47,7 @@ export function SessionAnalysis({
   result: PracticeSessionResult;
   transcripts: readonly TranscriptEntry[];
   priorAttemptCount: number;
+  growthReady?: boolean;
   onEditTranscript: (id: string, text: string) => void;
   onStartAnotherSession: () => void;
 }) {
@@ -55,7 +57,6 @@ export function SessionAnalysis({
     difficulty: "assisted",
     language: "english",
   };
-  const suggestion = selectRuleBasedSuggestion(analytics);
   const priorLabel = result.attempt.kind === "baseline"
     ? "Baseline attempt"
     : `Retry ${result.attempt.number}`;
@@ -206,18 +207,9 @@ export function SessionAnalysis({
         )}
       </section>
 
-      <section aria-labelledby="suggestion-title" className="analysis-suggestion">
-        <span className="analysis-suggestion__icon"><Icon name="spark" /></span>
-        <div>
-          <p className="eyebrow">Rule-based suggestion · not generative AI</p>
-          <h3 id="suggestion-title">{suggestion.title}</h3>
-          <p className="analysis-suggestion__evidence">{suggestion.evidence}</p>
-          <p>{suggestion.action}</p>
-        </div>
-      </section>
-
       <PersonalizedFeedbackPanel
         analytics={analytics}
+        growthReady={growthReady}
         attempt={result.attempt}
         configuration={resolvedConfiguration}
         practiceMode="browser"
@@ -239,8 +231,8 @@ export function SessionAnalysis({
 
       <div className="session-analysis__footer">
         <p>{priorAttemptCount > 0
-          ? `${priorAttemptCount} earlier ${priorAttemptCount === 1 ? "attempt is" : "attempts are"} held in memory on this page. Attempt comparison is not implemented yet.`
-          : "This baseline result is held in memory on this page. Future retry comparison is not implemented yet."}</p>
+          ? `${priorAttemptCount} earlier ${priorAttemptCount === 1 ? "attempt is" : "attempts are"} held in memory on this page. Use the Growth Loop above for a controlled same-question comparison.`
+          : "This baseline result is held in memory on this page. Use the Growth Loop above for a controlled same-question comparison."}</p>
         <button className="button button--primary" onClick={onStartAnotherSession} type="button">
           Start another practice session <Icon className="icon" name="arrow-up-right" />
         </button>
@@ -287,6 +279,7 @@ export function CompletedSessionAnalysis({
   return (
     <SessionAnalysis
       configuration={configuration}
+      growthReady={sessionState === "completed"}
       onEditTranscript={onEditTranscript}
       onStartAnotherSession={onStartAnotherSession}
       priorAttemptCount={priorAttemptCount}

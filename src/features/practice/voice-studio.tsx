@@ -367,7 +367,7 @@ export function VoiceStudio({
       </div>}
       <div className="voice-studio__footer-note">
         <Icon name="spark" />
-        <p>This studio uses browser speech APIs, predefined prompts and transparent rule-based suggestions. It does not use generative AI or speech scoring. Session transcripts and analysis stay in memory and clear when you leave.</p>
+        <p>Browser Practice uses scripted prompts and browser speech APIs, not generative conversation. Optional post-session Gemini feedback requires consent and local authorization. The Growth Loop uses fixed browser prompts and transparent measurements. Transcripts and analysis stay in page memory and clear when you leave.</p>
       </div>
       </div>
     </section>
