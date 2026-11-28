@@ -57,9 +57,9 @@ The plan keeps the prototype runnable without paid services or credentials. A ph
 
 **Acceptance:** saved progress survives reload on the same browser and can be cleared; no profile requires an account; missing AI credentials do not prevent startup; real-time voice is shown as available only after a successful connection.
 
-## Phase 7 — Submission hardening
+## Phase 9 — Docker packaging and submission hardening
 
-- Add Docker Compose and a GitHub Actions workflow that builds the container without requiring local Docker Desktop.
+- Package the production app with Docker Compose and a keyless GitHub Actions container smoke workflow; verify both on a Docker-enabled host before claiming delivery.
 - Review accessibility, privacy copy, responsive behavior, error states, and setup instructions.
 - Publish the approved prototype to a public GitHub repository.
 

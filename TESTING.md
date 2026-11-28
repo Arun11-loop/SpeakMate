@@ -20,7 +20,7 @@ Prefer small tests for pure logic, then interaction coverage for complete user p
 - ESLint, TypeScript, Next.js build, npm and Vitest are configured. `npm test` runs one Vitest pass; `npm run test:watch` starts Vitest in watch mode.
 - Vitest 5.1.2 and `@types/node` 24 are development dependencies. Playwright is not installed or configured in this workspace.
 - Thunder Client is not used by Phase 2B or Phases 2C/3 because those phases add no HTTP API.
-- No GitHub Actions workflow is present yet.
+- A keyless Docker build and smoke workflow is included; actual CI results must be checked on GitHub.
 
 ## Phase 2B verification results — 2026-11-27
 
@@ -421,3 +421,11 @@ Manual checks (use `http://127.0.0.1:3000` with a supported browser):
 - Complete a Growth Loop with a rescue request, including a restarted retry if desired. Verify comparison labels disclose rescue use, metrics remain based on original recognition, and next-session recommendation gives more support. Complete another loop without rescue requests and self-report both spoken drills as applied; verify one-step reduction suggestion. Typed or uncertain evidence must not reduce support.
 - Before choosing Save, visit My profile (in a separate tab) and verify no new summary. Save the completed session and then the completed loop; verify one entry and one loop, not duplicates. Reload the profile, use suggested settings and verify they are editable. Clear all saved progress and reload; history must be empty. Test storage-blocked failure if possible. Inspect only the app-specific localStorage value; it must have no raw transcripts, prompt text, audio, keys or free-text feedback.
 - Verify both review modes can save summary, and Gemini Live remains optional with unchanged audio engine. Full npm test/lint/typecheck/build and real-browser verification are required before merging.
+
+## Phase 9 container acceptance
+
+- On a Docker-enabled machine, run `docker compose up --build` from a clean checkout without `.env.local`.
+- In another terminal, confirm `docker compose ps` reports healthy and run `docker compose exec -T speakmate node scripts/docker-smoke.mjs`.
+- Open `http://127.0.0.1:3000`, try Browser Practice voice (permission and browser recognition required), typed fallback, Growth Loop, and optional profile save/clear. Select Gemini Live and confirm the missing-key notice and fallback.
+- Stop the foreground run and use `docker compose down`. Verify GitHub Actions completes its Linux container checks.
+- No real provider calls or browser voice testing are performed by the HTTP smoke script. Container/CI and manual browser results must be recorded separately.

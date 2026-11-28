@@ -637,7 +637,7 @@ export function GeminiLivePractice({
           {configState === "unavailable" ? <p className="gemini-live__error" role="alert">Local Gemini configuration could not be checked. Use Browser Practice or retry after reloading.</p> : null}
           {configState === "ready" && shouldOfferCredentialFreeFallback(publicConfig ?? undefined) ? (
             <div className="gemini-live__fallback" role="status">
-              <p>Gemini Live token issuance is unavailable. The keyless Browser Practice path is ready.</p>
+              <p>{publicConfig?.apiKeyConfigured === false ? "Gemini API key not set. The keyless Browser Practice path is ready." : "Gemini Live token issuance is unavailable. The keyless Browser Practice path is ready."}</p>
               <button className="button button--outline" onClick={onSwitchToBrowser} type="button">Switch to Browser Practice</button>
             </div>
           ) : null}

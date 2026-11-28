@@ -40,6 +40,7 @@ describe("Live session lifecycle", () => {
   });
 
   it("keeps the keyless browser path available when local token issuance is disabled", () => {
+    expect(parsePublicLiveConfig({ features: { gemini: { configured: false, live: { tokenIssuanceConfigured: false, model: "gemini-3.8-live" } } } })).toMatchObject({ apiKeyConfigured: false });
     const config = parsePublicLiveConfig({ features: { gemini: { live: { tokenIssuanceConfigured: false, model: "gemini-3.8-live" } } } });
 
     expect(config?.tokenIssuanceConfigured).toBe(false);

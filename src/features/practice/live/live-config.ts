@@ -1,4 +1,4 @@
-export type PublicLiveConfig = { tokenIssuanceConfigured: boolean; model: string };
+export type PublicLiveConfig = { tokenIssuanceConfigured: boolean; model: string; apiKeyConfigured?: boolean };
 
 export function parsePublicLiveConfig(value: unknown): PublicLiveConfig | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
@@ -10,7 +10,12 @@ export function parsePublicLiveConfig(value: unknown): PublicLiveConfig | undefi
   if (typeof live !== "object" || live === null) return undefined;
   const record = live as Record<string, unknown>;
   if (typeof record.tokenIssuanceConfigured !== "boolean" || typeof record.model !== "string") return undefined;
-  return { tokenIssuanceConfigured: record.tokenIssuanceConfigured, model: record.model };
+  const configured = (gemini as Record<string, unknown>).configured;
+  return {
+    tokenIssuanceConfigured: record.tokenIssuanceConfigured,
+    model: record.model,
+    ...(typeof configured === "boolean" ? { apiKeyConfigured: configured } : {}),
+  };
 }
 
 export function shouldOfferCredentialFreeFallback(config: PublicLiveConfig | undefined): boolean {

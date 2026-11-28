@@ -1,0 +1,17 @@
+**
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!public/
+!public/**
+!src/
+!src/**
+!scripts/
+!scripts/docker-smoke.mjs
+**/.env*
+**/*.pem
+**/*.key
+**/.git
+**/node_modules
+**/.next

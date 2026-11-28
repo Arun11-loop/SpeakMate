@@ -8,6 +8,25 @@ SpeakMate is a voice-first communication practice prototype for Indian college s
 
 The app includes four practice scenarios, credential-free browser speech and typed fallback, speech measurements based on recognized text, and a post-session review with rule-based suggestions. An optional Gemini Live AI Coach mode now uses a short-lived server-issued token for real-time browser audio sessions when local development settings are valid. It requires explicit in-page consent and is disabled by default; no provider session starts during startup, health checks, config checks, tests, or builds. AI transcription is shown separately from rule-based measurements, and speaking pace is unavailable for Live sessions because the browser does not have reliable learner-only timing.
 
+## Reviewer quick start — Docker (no credentials required)
+
+Install Docker Desktop (with Linux containers) or Docker Engine with the Compose plugin. From the repository root:
+
+```bash
+docker compose up --build
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000) after startup. The first build needs internet to download the base image and locked npm dependencies. No API key, account, database or local Node.js installation is required. Select Browser Practice for the full voice-first keyless path, including the Growth Loop and local profile. Browser recognition may use a browser-provider service; grant microphone permission when requested, and use typed practice if speech recognition is unavailable. Gemini Live shows **Gemini API key not set** in this package; the AI token and feedback routes are intentionally disabled in production. The optional real-time AI mode is demonstrated separately using authorized local development (see below).
+
+For status or smoke verification from a second terminal in the same directory:
+
+```bash
+docker compose ps
+docker compose exec -T speakmate node scripts/docker-smoke.mjs
+```
+
+The smoke check covers health, keyless configuration, production API restrictions, and page HTTP responses. It does not test speech or browser interaction. Use `Ctrl+C` in the foreground Compose terminal, then `docker compose down` to stop and remove the container. If port 3000 is occupied, stop the conflicting local service before starting. Progress is browser-local, not container data; clearing the container does not delete browser summaries.
+
 ## Requirements and local development
 
 - Node.js 24 or newer

@@ -51,7 +51,7 @@ Create feature modules incrementally as each phase is approved; this outline is 
 - Model identifiers are configurable but validated against the documented Phase 7A allowlist. The current default Live model is `gemini-3.8-live`; `gemini-3.1-flash-live-preview` is retained as a legacy preview option. The feedback model is `gemini-3.5-flash-lite`, with an optional local-only feedback endpoint.
 - The installed `@google/genai` 3.6.1 SDK's constrained-token Live connection path and the existing `Tokens.create` provider both use the shared `GEMINI_LIVE_API_VERSION` (`v1alpha`). Current Google Live ephemeral-token materials also describe a `v1beta` connection flow. This repository keeps the installed SDK/provider versions aligned and does not claim real provider compatibility until a consented, zero-cost manual session has been approved and verified. Re-check the official docs and SDK when upgrading.
 - Use system fonts to avoid network-dependent font downloads during production builds.
-- Docker Compose and a GitHub Actions Docker build check remain future delivery work. Docker is not required for local development.
+- The reviewer package uses a multi-stage Node 24 Debian Linux image, locked npm installation and non-root Next.js production runtime. Compose publishes port 3000 on host loopback, uses the keyless health endpoint, and explicitly disables Gemini. The build context allowlist excludes environment files and unrelated local files. GitHub Actions builds and smoke-checks this package without credentials; real container verification is a separate acceptance gate. Docker is not required for local development.
 
 ### Phase 5: controlled Growth Loop
 
