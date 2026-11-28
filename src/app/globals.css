@@ -3381,3 +3381,17 @@ summary:focus-visible {
   .growth-samples { grid-template-columns: minmax(0, 1fr); }
   .growth-actions > .button { width: 100%; }
 }
+
+/* Phase 6/8: learner-controlled support and private local summaries */
+.practice-support { display: grid; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 12px 0; font-size: 1rem; line-height: 1.5; }
+.practice-support ul { padding-inline-start: 1.3rem; margin: 0; list-style: disc; }
+.practice-support p { margin: 0; font-size: 1rem; }
+.practice-support .button { justify-self: start; white-space: normal; }
+.profile-panel { display: grid; gap: 20px; padding-block: 20px 48px; }
+.profile-panel .feedback-growth-card { display: grid; gap: 12px; }
+.profile-panel .button { justify-self: start; }
+.profile-level { text-transform: capitalize; }
+.profile-measurements { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 0; }
+.profile-measurements div { padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.profile-measurements dt { font-size: .875rem; }
+.profile-measurements dd { margin: 4px 0 0; font-size: 1.4rem; font-weight: 650; }

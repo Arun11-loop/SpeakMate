@@ -24,7 +24,7 @@ const languageOptions: readonly {
   note: string;
 }[] = [
   { id: "english", label: "English", note: "Scenario prompts in English." },
-  { id: "english-kannada", label: "English with Kannada assistance", note: "Preference only. Kannada prompts and language assistance are not implemented yet." },
+  { id: "english-kannada", label: "English with Kannada assistance", note: "Browser Practice uses English prompts; optional Gemini Live can offer Kannada scaffolding on request." },
 ];
 
 export function PracticeConfigurator({
@@ -94,8 +94,8 @@ export function PracticeConfigurator({
       <div className="practice-config-grid">
         <fieldset className="practice-fieldset">
           <legend><span className="form-step">02</span> Practice support</legend>
-          <p className="fieldset-description">Choose how much structure you would like in a future coached session.</p>
-          <p className="preference-note"><Icon name="spark" /> These support levels are configuration only; coaching cues are not available yet.</p>
+          <p className="fieldset-description">Choose how much structure you would like while practising.</p>
+          <p className="preference-note"><Icon name="spark" /> Browser Practice changes the visible support cues. Gemini Live receives your preference as guidance; it may vary.</p>
           <div className="radio-card-list">
             {difficultyOptions.map((option) => (
               <label className={`radio-card${difficulty === option.id ? " is-selected" : ""}`} key={option.id}>

@@ -106,17 +106,17 @@ export const difficultyOptions: readonly {
   {
     id: "guided",
     label: "Guided",
-    support: "The most structure: step-by-step prompts, reminders and frequent coaching cues.",
+    support: "A three-part answer framework and an optional rescue hint.",
   },
   {
     id: "assisted",
     label: "Assisted",
-    support: "A light prompt to get started, with occasional coaching cues. You lead the response.",
+    support: "One light starting cue and an optional rescue hint. You lead the response.",
   },
   {
     id: "independent",
     label: "Independent",
-    support: "One starting prompt, then space to shape and deliver the response in your own way.",
+    support: "No automatic answer cues; request a rescue hint only if you need one.",
   },
 ];
 

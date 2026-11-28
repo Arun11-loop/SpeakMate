@@ -5,6 +5,7 @@ import { Icon } from "@/components/icon";
 const navItems = [
   { href: "/#scenarios", label: "Practice" },
   { href: "/#growth-loop", label: "Growth Loop" },
+  { href: "/profile", label: "My profile" },
   { href: "/#approach", label: "Our approach" },
 ];
 

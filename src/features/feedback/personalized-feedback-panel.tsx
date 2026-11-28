@@ -24,6 +24,8 @@ import {
 } from "./feedback-client";
 import { buildRuleBasedCoaching } from "./rule-based-coaching";
 import { GrowthLoopPanel } from "../growth/growth-loop-panel";
+import { createProgressEntry } from "../profile/profile-model";
+import { SaveProgress } from "../profile/save-progress";
 
 type FeedbackRequestStatus = "idle" | "loading" | "success" | "error";
 
@@ -83,6 +85,7 @@ function SessionFeedbackPanel({
   const activeAbortRef = useRef<AbortController | null>(null);
 
   const hasUsableEvidence = hasCompletedFeedbackEvidence(transcripts);
+  const progress = createProgressEntry(sessionId, configuration, practiceMode, analytics);
 
   const ruleBasedCoaching = useMemo(
     () =>
@@ -389,7 +392,9 @@ function SessionFeedbackPanel({
           <p className="feedback-panel__limitations">{ruleBasedCoaching.limitationsNote}</p>
         </section>
       ) : null}
+      {growthReady && hasUsableEvidence && analytics.completedResponseCount > 0 && <SaveProgress entry={progress} />}
       {hasUsableEvidence && <GrowthLoopPanel
+        progress={progress}
         scenario={scenario}
         practiceMode={practiceMode}
         transcripts={transcripts}

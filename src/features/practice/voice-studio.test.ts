@@ -77,7 +77,7 @@ describe("VoiceStudio completion integration", () => {
     expect(markup).toContain("Practice Complete");
     expect(markup).toContain("aria-pressed=\"true\"");
     expect(markup).toContain("Scripted browser practice · no generative AI");
-    expect(markup).toContain("Coaching cues are not active in Browser Practice.");
+    expect(markup).toContain("Browser Practice displays level-specific cues and an optional rescue hint.");
     expect(markup).toContain("English · speech set to en-IN");
     expect(markup).toContain("Credential-free speech and typed fallback");
     expect(markup).toContain("Gemini Live AI Coach");
@@ -103,7 +103,7 @@ describe("VoiceStudio completion integration", () => {
     expect(markup).toContain("Gemini Live conversation · optional generative AI");
     expect(markup).not.toContain("Scripted browser practice · no generative AI");
     expect(markup).toContain("Passed as guidance to the Gemini Live coach; adaptive cue depth is not enforced programmatically.");
-    expect(markup).not.toContain("Coaching cues are not active in Browser Practice.");
+    expect(markup).not.toContain("Browser Practice displays level-specific cues and an optional rescue hint.");
     expect(markup).toContain("English with optional Kannada scaffolding on request · Gemini Live guidance only; language accuracy varies.");
     expect(markup).toContain("Recruiter");
   });

@@ -35,24 +35,24 @@ The plan keeps the prototype runnable without paid services or credentials. A ph
 
 **Acceptance:** completed or early-finished sessions produce a result from actual session data; typed text and corrections do not affect speech measurements; invalid, missing, zero, incomplete, or too-short values never create fabricated metrics; rule triggers are disclosed as prototype prompts, not universal targets. Vitest, lint, TypeScript, production build and dependency audits pass; real-browser speech behavior still requires manual validation.
 
-## Phase 5 — Controlled Growth Loop (implementation, local verification pending)
+## Phase 5 — Controlled Growth Loop (implemented)
 
 - Start from either completed review, select the active coaching goal/technique, and use a single fixed browser question for a reference and independent retry. Reuse an eligible first scripted response; otherwise collect a separately labeled post-coaching calibration, including after Gemini Live.
 - Compare comparable original recognition measurements; preserve unavailable values and typed/text-only review. Offer a fresh scenario-specific transfer prompt and an explicitly self-reported reflection. All state is page-local; no credentials or extra provider requests are required.
 - Acceptance: complete voice and typed paths, compare same-question samples, reject incomplete/mismatched samples, check cleanup/cancellation, ensure the goal and session remain isolated, and complete transfer without claiming verified mastery. Run full Vitest/lint/typecheck/build locally before merging.
 
-### Subsequent adaptive difficulty and communication transfer extensions (not implemented here)
+### Adaptive difficulty and communication transfer (Phases 6/8)
 
-- Add adjustable hints, complexity, time pressure, and coaching depth, then reduce assistance as learners progress.
+- Implement level-specific browser scaffolds, optional counted rescue hints and learner-controlled next-session recommendations. Complexity/time pressure are deferred.
 - Include engineering-to-nontechnical explanation scenarios and English–Kannada support for instructions or scaffolding.
 - Avoid equating accent with communication ability.
 
 **Acceptance:** learners can see and control difficulty; assistance changes are understandable; technical concepts can be practiced for distinct audiences; language help does not replace the learner's own response.
 
-## Phase 6 — Local profile and optional real-time AI
+## Phase 8 — Local profile (combined with Phase 6 adaptive coaching)
 
-- Persist a small, versioned learner profile and attempt history in LocalStorage.
-- Add optional Gemini Live conversations behind a server-side integration boundary and clear availability state.
+- Opt-in save of bounded, versioned summary history in LocalStorage; no raw transcripts or audio.
+- Preserve the already implemented optional Gemini Live integration; do not alter its audio engine.
 - Keep a keyless practice mode and allow local progress to be cleared.
 
 **Acceptance:** saved progress survives reload on the same browser and can be cleared; no profile requires an account; missing AI credentials do not prevent startup; real-time voice is shown as available only after a successful connection.

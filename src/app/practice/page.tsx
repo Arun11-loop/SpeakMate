@@ -45,7 +45,7 @@ export default function PracticePage({ searchParams }: { searchParams: SearchPar
           <div className="practice-page__intro">
             <SectionHeading
               as="h1"
-              description="Choose a situation, set your support and language preferences, then practice with browser speech or the typed alternative. Prompts are predefined; coaching and Kannada assistance are not active yet."
+              description="Choose a situation, set your support and language preferences, then practice with browser speech or the typed alternative. Browser prompts are predefined with adjustable support. Optional Gemini Live offers conversational coaching and language guidance."
               eyebrow="A practice that starts with you"
               id="practice-title"
               title="Set up your practice."

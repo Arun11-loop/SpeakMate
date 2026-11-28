@@ -15,6 +15,7 @@ import {
 import { useVoicePractice } from "./use-voice-practice";
 import { CompletedSessionAnalysis } from "./session-analysis";
 import type { VoiceSessionState } from "./session-machine";
+import { SupportCues } from "../coaching/support-cues";
 import { GeminiLivePractice } from "./live/gemini-live-practice";
 
 const stateCopy: Record<VoiceSessionState, string> = {
@@ -55,7 +56,7 @@ function supportPreferenceNote(difficulty: PracticeConfiguration["difficulty"], 
   const support = difficultyOptions.find((item) => item.id === difficulty);
   if (!support) return "";
   return mode === "browser"
-    ? `${support.support} Coaching cues are not active in Browser Practice.`
+    ? `${support.support} Browser Practice displays level-specific cues and an optional rescue hint.`
     : `${support.support} Passed as guidance to the Gemini Live coach; adaptive cue depth is not enforced programmatically.`;
 }
 
@@ -224,6 +225,7 @@ export function VoiceStudio({
           <h2 id="current-prompt-title">Your prompt</h2>
           <p>{practice.activePrompt}</p>
           <span className="current-prompt-card__note">A scripted scenario prompt. The next prompt does not depend on your answer.</span>
+          <SupportCues key={`${practice.promptIndex}:${practice.activePrompt}`} scenario={scenario.id} difficulty={configuration.difficulty} />
         </section>
 
         <section aria-label="Live practice controls" className="voice-console">
