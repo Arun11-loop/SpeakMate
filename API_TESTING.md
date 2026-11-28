@@ -1,8 +1,8 @@
-# API testing — Phase 7A
+# API testing — Phase 7A and Phase 7B
 
 These examples target the local development server at `http://127.0.0.1:3000`. Start it with `npm run dev`; the script binds to loopback only. These endpoints do not require a database.
 
-**A successful `POST /api/voice/token` makes a real request to Google's token provisioning API. Do not send that request without explicit approval.** The automated tests mock the provider and never make Gemini calls. A token response is a credential: do not save it to a shared Thunder Client collection, screenshot it, export it, or paste it into chat.
+**A successful `POST /api/voice/token` makes a real request to Google's token provisioning API, and a Live browser session sends audio and conversation content to Google. Do not make either request without explicit approval.** The automated tests mock or isolate the provider and never make Gemini calls. A token response is a credential: do not save it to a shared Thunder Client collection, screenshot it, export it, or paste it into chat.
 
 ## `GET /api/health`
 
@@ -168,7 +168,25 @@ Do not perform this setup unless provider testing has been explicitly approved. 
 4. Set `GEMINI_TOKEN_ISSUER_SECRET` to that value and set `GEMINI_LIVE_ENABLED=true`. Keep the documented model defaults unless the allowlist is deliberately reviewed and changed.
 5. Restart `npm run dev`. Use the token POST only for the approved manual verification, then clear Thunder Client response history and any copied token.
 
-The API key remains on the server. The token route sends the selected scenario's pre-authored prompt/objective and validated preferences to Google's token service as constraints; it does not send a learner transcript or audio. A later browser Live session would send captured audio and conversation content directly to Google. Before adding that flow, obtain clear learner consent and explain external processing. Google documents that free-tier content may be used to improve its products; paid-tier content is not used for that purpose, but paid usage can incur charges. The project budget is zero, so billing must remain disabled and free-tier/model access must be verified manually ([Google Gemini API pricing and data-use tiers](https://ai.google.dev/gemini-api/docs/pricing)).
+The API key remains on the server. The token route sends the selected scenario's pre-authored prompt/objective and validated preferences to Google's token service as constraints; it does not send a learner transcript or audio. Phase 7B's browser Live mode sends captured audio and conversation content directly to Google only after the learner checks the in-page consent. Google documents that free-tier content may be used to improve its products; paid-tier content is not used for that purpose, but paid usage can incur charges. The project budget is zero, so billing must remain disabled and free-tier/model access must be verified manually ([Google Gemini API pricing and data-use tiers](https://ai.google.dev/gemini-api/docs/pricing)).
+
+## Optional Live browser session — Phase 7B
+
+The Studio's **Gemini Live AI Coach** mode is a client-side audio session. It is shown as available only when `GET /api/config` reports `live.tokenIssuanceConfigured: true`. The browser asks for microphone access only after the learner checks the Google processing consent and selects **Start Gemini Live practice**. It obtains a fresh token from the local endpoint, connects with the installed `@google/genai` SDK, then streams microphone audio directly to Google. The permanent API key stays on the server. The SDK receives the short-lived token only for this session.
+
+Before a future manual test, verify free-tier/model access and zero-cost operation in the Google account. Do not enable billing. An approved manual test can follow these steps:
+
+1. Start the development server with `npm run dev` and open `http://127.0.0.1:3000`.
+2. Select a scenario and open its Studio. Browser Practice remains selected by default.
+3. Select **Gemini Live AI Coach**. If local token issuance is unavailable, use the credential-free Browser Practice option.
+4. Read the on-page notice, enter the separate local issuer secret in its masked input, and check the explicit consent box. Do not paste the permanent Gemini API key into the browser.
+5. Select **Start Gemini Live practice** and grant microphone permission. Speak naturally, listen to the coach, and try **Done speaking**, interruption, **Stop and release microphone**, and **Finish session**.
+6. Review learner and coach transcript separation. The finalized learner transcription drives recognized word/filler counts; corrected text does not change those counts. Speaking pace is unavailable because no reliable learner-only speaking timer exists.
+7. Confirm that stop, finish, error, cancellation, or navigation away releases the microphone and closes the Live connection. Starting another session requires a new token; there is no automatic reconnect.
+
+SpeakMate does not persist raw audio, the local bearer secret, or session transcripts. Google processes audio and conversation content during a Live session. Google notes that free-tier content may be used to improve its products; avoid confidential or sensitive details. No actual Gemini Live connection or microphone session was run while implementing Phase 7B.
+
+The installed `@google/genai` version is `3.6.1`; both the server token issuer and browser Live client use the shared `v1alpha` SDK setting because that is the installed SDK's constrained-token contract. Google's current Live ephemeral-token guides also document a `v1beta` flow. This implementation has not claimed an end-to-end provider compatibility check; verify it with an approved zero-cost manual session before treating the integration as provider-validated. See Google's [Live API overview](https://aistudio.google.com/docs/live-api), [WebSocket guide](https://aistudio.google.com/docs/live-api/get-started-websocket), [Live capabilities](https://aistudio.google.com/docs/live-api/capabilities), and [ephemeral-token guide](https://aistudio.google.com/docs/live-api/ephemeral-tokens).
 
 ## SDK and model notes
 

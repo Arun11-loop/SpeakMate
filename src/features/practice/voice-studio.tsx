@@ -15,6 +15,7 @@ import {
 import { useVoicePractice } from "./use-voice-practice";
 import { CompletedSessionAnalysis } from "./session-analysis";
 import type { VoiceSessionState } from "./session-machine";
+import { GeminiLivePractice } from "./live/gemini-live-practice";
 
 const stateCopy: Record<VoiceSessionState, string> = {
   idle: "Ready. Choose voice practice or the typed alternative.",
@@ -39,10 +40,13 @@ function formatListeningTime(milliseconds: number): string {
   return seconds < 60 ? `${seconds.toFixed(1)} sec` : `${Math.floor(seconds / 60)} min ${Math.floor(seconds % 60)} sec`;
 }
 
-function languagePreferenceLabel(language: LanguagePreference): string {
-  return language === "english"
+function languagePreferenceLabel(language: LanguagePreference, mode: "browser" | "gemini-live"): string {
+  if (language === "english") return mode === "browser"
     ? "English · speech set to en-IN"
-    : "English with Kannada assistance · preference only; not implemented. Speech is set to en-IN.";
+    : "English preference · model speech behavior is not verified.";
+  return mode === "browser"
+    ? "English with Kannada assistance · browser support not implemented. Speech is set to en-IN."
+    : "English with optional Kannada scaffolding on request · model language quality is not verified.";
 }
 
 export function VoiceStudio({
@@ -53,6 +57,7 @@ export function VoiceStudio({
   configuration: PracticeConfiguration;
 }) {
   const practice = useVoicePractice(scenario);
+  const [practiceMode, setPracticeMode] = useState<"browser" | "gemini-live">("browser");
   const [showPermissionDetails, setShowPermissionDetails] = useState(false);
   const analysisRef = useRef<HTMLDivElement>(null);
   const params = configurationToSearchParams(configuration);
@@ -96,10 +101,41 @@ export function VoiceStudio({
       <div className="voice-studio__configuration" aria-label="Selected practice configuration">
         <span><strong>Suggested practice duration</strong> {scenario.durationMinutes} min</span>
         <span className="voice-studio__support-setting"><strong>Support preference</strong> {support?.label}<small>{support?.support} Coaching cues are not active in this studio.</small></span>
-        <span><strong>Language</strong> {languagePreferenceLabel(configuration.language)}</span>
+        <span><strong>Language</strong> {languagePreferenceLabel(configuration.language, practiceMode)}</span>
         {audience ? <span><strong>Audience</strong> {audience.label}</span> : null}
       </div>
 
+      <div className="voice-studio__mode-selector" role="group" aria-label="Choose practice mode">
+        <button
+          aria-pressed={practiceMode === "browser"}
+          className={`voice-studio__mode-option${practiceMode === "browser" ? " voice-studio__mode-option--selected" : ""}`}
+          onClick={() => setPracticeMode("browser")}
+          type="button"
+        >
+          <strong>Browser Practice — credential-free fallback</strong>
+          <span>Credential-free speech and typed fallback</span>
+        </button>
+        <button
+          aria-pressed={practiceMode === "gemini-live"}
+          className={`voice-studio__mode-option${practiceMode === "gemini-live" ? " voice-studio__mode-option--selected" : ""}`}
+          onClick={() => setPracticeMode("gemini-live")}
+          type="button"
+        >
+          <strong>Gemini Live AI Coach</strong>
+          <span>Optional real-time conversation with explicit consent</span>
+        </button>
+      </div>
+
+      <div hidden={practiceMode !== "gemini-live"}>
+        <GeminiLivePractice
+          active={practiceMode === "gemini-live"}
+          configuration={configuration}
+          onSwitchToBrowser={() => setPracticeMode("browser")}
+          scenario={scenario}
+        />
+      </div>
+
+      <div hidden={practiceMode !== "browser"}>
       <div className="voice-studio__privacy" role="note">
         <Icon name="mic" />
         <p>
@@ -285,6 +321,7 @@ export function VoiceStudio({
       <div className="voice-studio__footer-note">
         <Icon name="spark" />
         <p>This studio uses browser speech APIs, predefined prompts and transparent rule-based suggestions. It does not use generative AI or speech scoring. Session transcripts and analysis stay in memory and clear when you leave.</p>
+      </div>
       </div>
     </section>
   );

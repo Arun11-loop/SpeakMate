@@ -74,6 +74,9 @@ describe("VoiceStudio completion integration", () => {
     }));
 
     expect(markup).toContain("Practice Complete");
+    expect(markup).toContain("aria-pressed=\"true\"");
+    expect(markup).toContain("Credential-free speech and typed fallback");
+    expect(markup).toContain("Gemini Live AI Coach");
     expect(markup).toContain("View My Analysis");
     expect(markup).toContain("Recognized words");
     expect(markup).toContain("I explained my approach to the project team");

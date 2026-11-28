@@ -4,8 +4,9 @@ import { GoogleGenAI, Modality, type GoogleGenAIOptions } from "@google/genai";
 import type { PracticeConfiguration } from "@/features/practice/scenarios";
 import { readGeminiEnvironment, type GeminiEnvironment } from "@/lib/ai/gemini-config";
 import { buildLiveSystemInstruction } from "@/lib/ai/live-instructions";
+import { GEMINI_LIVE_API_VERSION } from "@/lib/ai/live-api-version";
 
-export const GEMINI_TOKEN_API_VERSION = "v1alpha";
+export const GEMINI_TOKEN_API_VERSION = GEMINI_LIVE_API_VERSION;
 export const GEMINI_REQUEST_TIMEOUT_MS = 8_000;
 export const TOKEN_SESSION_TTL_MS = 10 * 60 * 1_000;
 export const TOKEN_NEW_SESSION_TTL_MS = 60 * 1_000;
@@ -144,6 +145,8 @@ export function createGeminiProvider(
             model: environment.liveModel,
             config: {
               responseModalities: [Modality.AUDIO],
+              inputAudioTranscription: {},
+              outputAudioTranscription: {},
               sessionResumption: {},
               systemInstruction: { parts: [{ text: systemInstruction }] },
             },

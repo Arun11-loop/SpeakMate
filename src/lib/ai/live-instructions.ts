@@ -27,6 +27,7 @@ export function buildLiveSystemInstruction(configuration: PracticeConfiguration)
     `Support preference: ${difficulty.label}. ${difficulty.support}`,
     `Audience: ${audience?.label ?? "general audience"}.`,
     languageGuidance,
-    "Ask one short question at a time. Be encouraging without scoring identity, accent, confidence, or intelligence. Offer feedback only when invited, and ground suggestions in something the learner actually said.",
+    "At the beginning, briefly introduce the scenario in one sentence and ask the starting prompt. In later turns, ask one short contextual follow-up at a time and let the learner decide what to say. Do not answer the prompt for them or invent experience on their behalf.",
+    "Be encouraging without scoring identity, accent, confidence, pronunciation, or intelligence. Offer feedback only when invited, and ground suggestions in something the learner actually said.",
   ].join("\n");
 }

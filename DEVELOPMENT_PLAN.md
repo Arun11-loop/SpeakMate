@@ -68,13 +68,15 @@ The plan keeps the prototype runnable without paid services or credentials. A ph
 
 **Acceptance:** all existing practice behavior remains keyless; health/config endpoints make no external requests; the token endpoint rejects production, non-loopback, cross-origin, unauthorized, oversized, and invalid requests; provider errors are sanitized; test, lint, typecheck, build, dependency audits, and whitespace checks pass.
 
-### Phase 7B — Live session experience (not started)
+### Phase 7B — Live session experience (implemented; manual provider verification pending)
 
-- Only after explicit approval, add the client Live connection flow using the short-lived token; keep the permanent API key on the server.
-- Add clear user consent and privacy information before audio or transcripts are sent to Google. Preserve the browser speech and typed fallback paths.
-- Verify model access, regional/account availability, free-tier quotas, and zero-cost operation manually before enabling any provider call.
+- Add an optional client Live connection flow using the single-use short-lived token; keep the permanent API key on the server and retain the credential-free browser/typed fallback.
+- Require explicit in-page consent before requesting microphone access or sending audio. Explain Google's processing and free-tier data-use terms; do not save raw audio, token secrets or transcripts beyond the current page session.
+- Convert mono audio to PCM16/16 kHz, stream it with the installed SDK, play PCM output, and keep coach text separate from learner transcription. Release all resources on stop, finish, error, cancel, or unmount; do not reconnect automatically.
+- Keep analysis limited to original finalized learner transcription counts. Report speaking pace unavailable because learner-only speaking time is not measured.
+- Verify model access, regional/account availability, free-tier quotas and zero-cost operation manually only after explicit approval. No real provider request or microphone session is part of automated checks.
 
-**Acceptance:** learners understand when audio leaves the browser; missing credentials or provider failures leave the existing keyless experience usable; token/model configuration is not exposed beyond the permitted client session; no model output is presented as measured analytics.
+**Acceptance:** learners understand when audio leaves the browser and consent before capture; missing credentials or provider failures leave the existing keyless experience usable; token/model configuration is constrained to the approved client session; audio/transcript cleanup and error paths are verified in automated unit tests; no model output is presented as measured analytics. Real provider and microphone behavior remains pending an approved manual browser check.
 
 ## Time and scope guardrail
 

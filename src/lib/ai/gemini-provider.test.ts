@@ -79,6 +79,8 @@ describe("createGeminiProvider", () => {
     );
     expect(config?.liveConnectConstraints?.model).toBe("gemini-3.8-live");
     expect(liveConfig?.responseModalities).toEqual(["AUDIO"]);
+    expect(liveConfig?.inputAudioTranscription).toEqual({});
+    expect(liveConfig?.outputAudioTranscription).toEqual({});
     expect(liveConfig?.sessionResumption).toEqual({});
     expect(systemInstruction.parts?.[0]?.text).toContain("Technical Project");
     expect(systemInstruction.parts?.[0]?.text).toContain("Recruiter");

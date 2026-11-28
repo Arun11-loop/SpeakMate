@@ -1,6 +1,7 @@
 import type { SessionMode } from "@/features/practice/session-machine";
 
 export type TranscriptSource = "speech" | "typed";
+export type RecognitionSource = "browser" | "gemini";
 export type TranscriptCompletion = "completed" | "incomplete";
 
 export type TranscriptEntry = {
@@ -13,6 +14,9 @@ export type TranscriptEntry = {
   listeningDurationMs: number;
   completion: TranscriptCompletion;
   originalText?: string;
+  recognitionSource?: RecognitionSource;
+  /** Set when a provider transcript has no reliable per-learner listening timer. */
+  durationUnavailable?: true;
   corrected: boolean;
 };
 

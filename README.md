@@ -6,7 +6,7 @@ SpeakMate is a voice-first communication practice prototype for Indian college s
 
 ## Current prototype
 
-The app includes four practice scenarios, browser speech recognition and synthesis, typed fallback, speech measurements based on recognized text, and a post-session review with rule-based suggestions. Gemini Live streaming and AI feedback are not connected to the practice UI. Phase 7A adds a keyless API foundation and a guarded local token endpoint; it does not make provider calls during startup, health checks, config checks, tests, or builds.
+The app includes four practice scenarios, credential-free browser speech and typed fallback, speech measurements based on recognized text, and a post-session review with rule-based suggestions. An optional Gemini Live AI Coach mode now uses a short-lived server-issued token for real-time browser audio sessions when local development settings are valid. It requires explicit in-page consent and is disabled by default; no provider session starts during startup, health checks, config checks, tests, or builds. AI transcription is shown separately from rule-based measurements, and speaking pace is unavailable for Live sessions because the browser does not have reliable learner-only timing.
 
 ## Requirements and local development
 
@@ -28,6 +28,8 @@ The development server binds to `127.0.0.1:3000`. Open [http://127.0.0.1:3000](h
 
 See [API_TESTING.md](API_TESTING.md) before making any manual provider request. Do not run that request without explicit approval. Never put the permanent API key in a `NEXT_PUBLIC_*` variable or commit `.env.local`.
 
+The Studio defaults to **Browser Practice**. Select **Gemini Live AI Coach** only when the local config endpoint reports token issuance as configured. Read the data-use notice, enter the separate local bearer secret in the masked field, and check the consent box before starting. Live audio and conversation content are sent to Google; SpeakMate does not save raw audio or session transcripts. The browser path remains available without credentials.
+
 ## Verify
 
 ```bash
@@ -39,4 +41,4 @@ npm audit
 npm audit --omit=dev
 ```
 
-See [PRODUCT_SPEC.md](PRODUCT_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md), [TESTING.md](TESTING.md), and [AGENTS.md](AGENTS.md) for product scope, technical boundaries, phase gates, and verification policy.
+See [PRODUCT_SPEC.md](PRODUCT_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md), [TESTING.md](TESTING.md), and [AGENTS.md](AGENTS.md) for product scope, technical boundaries, phase gates, and verification policy. Phase 7B adds the client Live session path; real provider and microphone behavior still needs an explicitly approved manual browser check.

@@ -177,7 +177,7 @@ function analyzeResponse(entry: TranscriptEntry): ResponseSpeechAnalysis {
   }
 
   const text = availableRecognizedText(entry);
-  const duration = finiteDuration(entry.listeningDurationMs);
+  const duration = entry.durationUnavailable ? null : finiteDuration(entry.listeningDurationMs);
   if (text === null) {
     return {
       responseId: entry.id,
