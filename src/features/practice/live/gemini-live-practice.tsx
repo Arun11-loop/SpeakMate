@@ -3,6 +3,8 @@
 import { GoogleGenAI, Modality, type Session } from "@google/genai";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../../../components/icon";
+import { extractLiveCoachQuestions } from "../../feedback/feedback-client";
+import { PersonalizedFeedbackPanel } from "../../feedback/personalized-feedback-panel";
 import { GEMINI_LIVE_API_VERSION } from "@/lib/ai/live-api-version";
 import type { PracticeConfiguration, PracticeScenario } from "../scenarios";
 import { analyzePracticeSession } from "../session-analytics";
@@ -122,6 +124,7 @@ export function GeminiLivePractice({
   const [elapsedMs, setElapsedMs] = useState(0);
   const [sessionLimitMs, setSessionLimitMs] = useState(MAX_SESSION_MS);
   const [manualEndRequested, setManualEndRequested] = useState(false);
+  const [liveSessionId, setLiveSessionId] = useState(() => `live-${randomId()}`);
   const resourcesRef = useRef<LiveResources | null>(null);
   const generationRef = useRef(0);
   const sessionStartedAtRef = useRef<number | null>(null);
@@ -210,6 +213,7 @@ export function GeminiLivePractice({
     setElapsedMs(fresh.elapsedMs);
     setSessionLimitMs(fresh.sessionLimitMs);
     setManualEndRequested(fresh.manualEndRequested);
+    setLiveSessionId(`live-${randomId()}`);
     if (clearConsentAndSecret) {
       setConsentGiven(fresh.consentGiven);
       setIssuerSecret(fresh.issuerSecret);
@@ -602,6 +606,16 @@ export function GeminiLivePractice({
               {entry.corrected ? <small>Corrections are for review and do not change the counts above.</small> : null}
             </article>
           ))}
+          <PersonalizedFeedbackPanel
+            analytics={analytics}
+            attempt={{ kind: "baseline", number: 1, baselineSessionId: liveSessionId }}
+            coachQuestions={extractLiveCoachQuestions(messages)}
+            configuration={configuration}
+            practiceMode="gemini-live"
+            scenario={scenario}
+            sessionId={liveSessionId}
+            transcripts={transcripts}
+          />
           <div className="gemini-live__actions">
             <button className="button button--primary" onClick={startAnother} type="button">Start another Live session</button>
             <button className="button button--outline" onClick={onSwitchToBrowser} type="button">Switch to Browser Practice</button>

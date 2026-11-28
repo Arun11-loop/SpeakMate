@@ -1,4 +1,5 @@
 export const MAX_TOKEN_REQUEST_BYTES = 4_096;
+export const MAX_FEEDBACK_REQUEST_BYTES = 32_768;
 
 export class BoundedJsonError extends Error {
   constructor(readonly code: "BODY_TOO_LARGE" | "INVALID_JSON") {
@@ -7,14 +8,17 @@ export class BoundedJsonError extends Error {
   }
 }
 
-export async function readBoundedJson(request: Request): Promise<unknown> {
+export async function readBoundedJson(
+  request: Request,
+  maxBytes: number = MAX_TOKEN_REQUEST_BYTES,
+): Promise<unknown> {
   const contentLength = request.headers.get("content-length");
   if (contentLength !== null) {
     const declaredLength = Number(contentLength);
     if (!Number.isSafeInteger(declaredLength) || declaredLength < 0) {
       throw new BoundedJsonError("INVALID_JSON");
     }
-    if (declaredLength > MAX_TOKEN_REQUEST_BYTES) {
+    if (declaredLength > maxBytes) {
       throw new BoundedJsonError("BODY_TOO_LARGE");
     }
   }
@@ -32,7 +36,7 @@ export async function readBoundedJson(request: Request): Promise<unknown> {
       if (!value) continue;
 
       byteLength += value.byteLength;
-      if (byteLength > MAX_TOKEN_REQUEST_BYTES) {
+      if (byteLength > maxBytes) {
         await reader.cancel();
         throw new BoundedJsonError("BODY_TOO_LARGE");
       }

@@ -205,6 +205,7 @@ export function VoiceStudio({
       {practice.sessionResult || ["closing", "completed"].includes(practice.sessionState) ? (
         <div className="session-analysis-anchor" ref={analysisRef}>
           <CompletedSessionAnalysis
+            configuration={configuration}
             onEditTranscript={practice.editTranscript}
             onStartAnotherSession={practice.startAnotherSession}
             priorAttemptCount={practice.sessionResults.filter((result) => result.scenarioId === scenario.id && result.id !== practice.sessionResult?.id).length}

@@ -3299,3 +3299,51 @@ summary:focus-visible {
   .gemini-live__review,
   .gemini-live__conversation { padding: 14px; }
 }
+
+.feedback-panel { display: grid; gap: 18px; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-raised); }
+.feedback-panel__header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.feedback-panel__header h3 { margin: 4px 0 0; font-size: var(--text-card-title); line-height: var(--leading-snug); }
+.feedback-panel__badge { padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; color: var(--violet-soft); font-size: var(--text-label); }
+.feedback-panel__summary { margin: 0; color: var(--light); font-size: var(--text-body); line-height: var(--leading-relaxed); }
+.feedback-panel__result,
+.feedback-panel__request,
+.feedback-fallback { display: grid; gap: 14px; }
+.feedback-panel__columns,
+.feedback-panel__growth-loop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.feedback-card,
+.feedback-growth-card { display: grid; gap: 10px; align-content: start; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.feedback-card--teal { border-color: rgba(99, 182, 163, 0.35); }
+.feedback-card--lavender { border-color: rgba(135, 112, 212, 0.42); }
+.feedback-growth-card { border-color: rgba(191, 176, 244, 0.3); background: rgba(135, 112, 212, 0.08); }
+.feedback-observation { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.feedback-observation:first-of-type { padding-top: 0; border-top: 0; }
+.feedback-observation__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.feedback-dimension { padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--teal); font-size: var(--text-label); }
+.feedback-quote { margin: 0; padding: 10px 12px; border-left: 3px solid var(--lavender); border-radius: 8px; background: var(--midnight); color: var(--violet-soft); font-size: var(--text-supporting); line-height: var(--leading-body); }
+.feedback-card p,
+.feedback-growth-card p,
+.feedback-fallback p { margin: 0; color: var(--muted); font-size: var(--text-supporting); line-height: var(--leading-body); }
+.feedback-card small,
+.feedback-panel__small-note,
+.feedback-panel__limitations { color: var(--faint); font-size: var(--text-label); line-height: var(--leading-body); }
+.feedback-panel__disclosure,
+.feedback-panel__unavailable,
+.feedback-panel__notice { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.025); }
+.feedback-panel__disclosure p,
+.feedback-panel__unavailable p,
+.feedback-panel__notice p,
+.feedback-panel__status { margin: 0; color: var(--muted); font-size: var(--text-supporting); line-height: var(--leading-body); }
+.feedback-panel__secret-label { color: var(--light); font-size: var(--text-body); font-weight: 700; }
+.feedback-panel__secret-input { width: 100%; padding: 13px 14px; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--midnight); color: var(--light); font: inherit; font-size: var(--text-input); line-height: var(--leading-body); }
+.feedback-panel__consent { display: flex; align-items: flex-start; gap: 12px; color: var(--light); font-size: var(--text-supporting); line-height: var(--leading-body); }
+.feedback-panel__consent input { width: 20px; height: 20px; flex: 0 0 auto; margin-top: 3px; accent-color: var(--teal); }
+.feedback-panel__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.feedback-panel__error { margin: 0; padding: 14px 16px; border: 1px solid rgba(228, 133, 146, .42); border-radius: 10px; background: rgba(228, 133, 146, .08); color: #f6c8cf; font-size: var(--text-supporting); line-height: var(--leading-body); }
+.feedback-fallback { padding-top: 14px; border-top: 1px solid var(--line); }
+.feedback-fallback h4 { margin: 0; font-size: var(--text-card-title); color: var(--light); }
+
+@media (max-width: 700px) {
+  .feedback-panel { padding: 14px; }
+  .feedback-panel__columns,
+  .feedback-panel__growth-loop { grid-template-columns: minmax(0, 1fr); }
+}

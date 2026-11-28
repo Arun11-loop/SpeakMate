@@ -16,6 +16,7 @@ export type GeminiConfigurationIssue =
   | "LIVE_MODEL_UNSUPPORTED"
   | "FEEDBACK_MODEL_UNSUPPORTED"
   | "LIVE_ENABLED_INVALID"
+  | "FEEDBACK_ENABLED_INVALID"
   | "TOKEN_ISSUER_SECRET_INVALID";
 
 export type GeminiEnvironment = {
@@ -23,6 +24,7 @@ export type GeminiEnvironment = {
   liveModel: string;
   feedbackModel: string;
   liveEnabled: boolean;
+  feedbackEnabled: boolean;
   tokenIssuerSecret?: string;
   apiKeyConfigured: boolean;
   liveModelSupported: boolean;
@@ -50,6 +52,9 @@ export function readGeminiEnvironment(source: EnvironmentSource = process.env): 
   const liveEnabledValue = clean(source.GEMINI_LIVE_ENABLED) ?? "false";
   const liveEnabledIsValid = liveEnabledValue === "true" || liveEnabledValue === "false";
   const liveEnabled = liveEnabledValue === "true";
+  const feedbackEnabledValue = clean(source.GEMINI_FEEDBACK_ENABLED) ?? "false";
+  const feedbackEnabledIsValid = feedbackEnabledValue === "true" || feedbackEnabledValue === "false";
+  const feedbackEnabled = feedbackEnabledValue === "true";
   const tokenIssuerSecret = clean(source.GEMINI_TOKEN_ISSUER_SECRET);
   const liveModelSupported = isOneOf(liveModel, SUPPORTED_LIVE_MODELS);
   const feedbackModelSupported = isOneOf(feedbackModel, SUPPORTED_FEEDBACK_MODELS);
@@ -61,6 +66,7 @@ export function readGeminiEnvironment(source: EnvironmentSource = process.env): 
   if (!liveModelSupported) configurationIssues.push("LIVE_MODEL_UNSUPPORTED");
   if (!feedbackModelSupported) configurationIssues.push("FEEDBACK_MODEL_UNSUPPORTED");
   if (!liveEnabledIsValid) configurationIssues.push("LIVE_ENABLED_INVALID");
+  if (!feedbackEnabledIsValid) configurationIssues.push("FEEDBACK_ENABLED_INVALID");
   if (tokenIssuerSecretConfigured && !tokenIssuerSecretValid) {
     configurationIssues.push("TOKEN_ISSUER_SECRET_INVALID");
   }
@@ -70,6 +76,7 @@ export function readGeminiEnvironment(source: EnvironmentSource = process.env): 
     liveModel,
     feedbackModel,
     liveEnabled,
+    feedbackEnabled,
     tokenIssuerSecret,
     apiKeyConfigured: apiKey !== undefined,
     liveModelSupported,

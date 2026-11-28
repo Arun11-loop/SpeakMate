@@ -13,6 +13,13 @@ export function GET(request: Request): Response {
     environment.liveEnabled &&
     environment.liveModelSupported &&
     environment.tokenIssuerSecretValid;
+  const feedbackConfigured =
+    localDevelopment &&
+    loopbackRequest &&
+    environment.apiKeyConfigured &&
+    environment.feedbackEnabled &&
+    environment.feedbackModelSupported &&
+    environment.tokenIssuerSecretValid;
 
   return jsonResponse({
     status: "ok",
@@ -36,8 +43,10 @@ export function GET(request: Request): Response {
         feedback: {
           model: environment.feedbackModel,
           modelSupported: environment.feedbackModelSupported,
-          enabled: false,
-          implementation: "not-included-in-phase-7a",
+          enabled: environment.feedbackEnabled,
+          available: feedbackConfigured,
+          localDevelopmentOnly: true,
+          localAuthorizationConfigured: environment.tokenIssuerSecretValid,
         },
       },
     },

@@ -1,7 +1,8 @@
 "use client";
 
 import { Icon } from "../../components/icon";
-import type { PracticeScenario } from "./scenarios";
+import { PersonalizedFeedbackPanel } from "../feedback/personalized-feedback-panel";
+import type { PracticeConfiguration, PracticeScenario } from "./scenarios";
 import { selectRuleBasedSuggestion, type PracticeSessionResult } from "./session-analytics";
 import type { TranscriptEntry } from "./transcript";
 import type { VoiceSessionState } from "./session-machine";
@@ -33,6 +34,7 @@ function responseAvailabilityNote(response: PracticeSessionResult["analytics"]["
 
 export function SessionAnalysis({
   scenario,
+  configuration,
   result,
   transcripts,
   priorAttemptCount,
@@ -40,6 +42,7 @@ export function SessionAnalysis({
   onStartAnotherSession,
 }: {
   scenario: PracticeScenario;
+  configuration?: PracticeConfiguration;
   result: PracticeSessionResult;
   transcripts: readonly TranscriptEntry[];
   priorAttemptCount: number;
@@ -47,6 +50,11 @@ export function SessionAnalysis({
   onStartAnotherSession: () => void;
 }) {
   const { analytics } = result;
+  const resolvedConfiguration: PracticeConfiguration = configuration ?? {
+    scenarioId: scenario.id,
+    difficulty: "assisted",
+    language: "english",
+  };
   const suggestion = selectRuleBasedSuggestion(analytics);
   const priorLabel = result.attempt.kind === "baseline"
     ? "Baseline attempt"
@@ -208,6 +216,16 @@ export function SessionAnalysis({
         </div>
       </section>
 
+      <PersonalizedFeedbackPanel
+        analytics={analytics}
+        attempt={result.attempt}
+        configuration={resolvedConfiguration}
+        practiceMode="browser"
+        scenario={scenario}
+        sessionId={result.id}
+        transcripts={transcripts}
+      />
+
       <details className="analysis-methodology">
         <summary>How these measurements work</summary>
         <div>
@@ -234,6 +252,7 @@ export function SessionAnalysis({
 export function CompletedSessionAnalysis({
   sessionState,
   scenario,
+  configuration,
   result,
   transcripts,
   priorAttemptCount,
@@ -242,6 +261,7 @@ export function CompletedSessionAnalysis({
 }: {
   sessionState: VoiceSessionState;
   scenario: PracticeScenario;
+  configuration?: PracticeConfiguration;
   result: PracticeSessionResult | null;
   transcripts: readonly TranscriptEntry[];
   priorAttemptCount: number;
@@ -266,6 +286,7 @@ export function CompletedSessionAnalysis({
 
   return (
     <SessionAnalysis
+      configuration={configuration}
       onEditTranscript={onEditTranscript}
       onStartAnotherSession={onStartAnotherSession}
       priorAttemptCount={priorAttemptCount}
