@@ -2,35 +2,41 @@
 
 **From knowledge to expression. From assistance to independence.**
 
-SpeakMate is a voice-first communication training prototype for Indian college students, graduates, placement aspirants, and young professionals. Its goal is to help learners speak for themselves through inclusive, evidence-based practice.
+SpeakMate is a voice-first communication practice prototype for Indian college students, graduates, placement aspirants, and young professionals. It keeps the learner in control and supports the Growth Loop: **Speak → Analyze → Coach → Retry → Compare → Transfer**.
 
-The current Phase 1 screen is a static project status page. Voice practice, AI conversations, feedback, measurements, and saved progress have not been implemented yet.
+## Current prototype
 
-## Requirements
+The app includes four practice scenarios, browser speech recognition and synthesis, typed fallback, speech measurements based on recognized text, and a post-session review with rule-based suggestions. Gemini Live streaming and AI feedback are not connected to the practice UI. Phase 7A adds a keyless API foundation and a guarded local token endpoint; it does not make provider calls during startup, health checks, config checks, tests, or builds.
+
+## Requirements and local development
 
 - Node.js 24 or newer
 - npm 11 or newer
-
-No API keys or database credentials are needed to install, build, or run the current application.
-
-## Run locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+The development server binds to `127.0.0.1:3000`. Open [http://127.0.0.1:3000](http://127.0.0.1:3000). The app starts without API credentials or a database.
+
+## API foundation
+
+- `GET /api/health` — lightweight keyless health check.
+- `GET /api/config` — safe feature configuration; it does not verify provider availability.
+- `POST /api/voice/token` — disabled by default and restricted to authorized loopback development. It requests a real Gemini ephemeral token only when explicitly configured and called.
+
+See [API_TESTING.md](API_TESTING.md) before making any manual provider request. Do not run that request without explicit approval. Never put the permanent API key in a `NEXT_PUBLIC_*` variable or commit `.env.local`.
 
 ## Verify
 
 ```bash
+npm test
 npm run lint
 npm run typecheck
 npm run build
-npm start
+npm audit
+npm audit --omit=dev
 ```
 
-See [PRODUCT_SPEC.md](PRODUCT_SPEC.md) for the vision, [ARCHITECTURE.md](ARCHITECTURE.md) for planned module boundaries, [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) for phases and acceptance criteria, and [AGENTS.md](AGENTS.md) for persistent project constraints.
-
-Copy `.env.example` to `.env.local` only when a future server-side Gemini integration is being developed. Never put API secrets in client-side variables or commit them.
+See [PRODUCT_SPEC.md](PRODUCT_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md), [TESTING.md](TESTING.md), and [AGENTS.md](AGENTS.md) for product scope, technical boundaries, phase gates, and verification policy.

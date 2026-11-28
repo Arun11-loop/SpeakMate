@@ -59,6 +59,23 @@ The plan keeps the prototype runnable without paid services or credentials. A ph
 
 **Acceptance:** the CI workflow builds the Docker image; the documented keyless path works; optional secrets are not in Git history or client bundles; the repository includes setup and demo instructions.
 
+### Phase 7A — Secure Gemini API foundation (implemented)
+
+- Add the official server-side Gemini SDK with validated model configuration and lazy initialization.
+- Add keyless health and safe configuration endpoints, plus a local-development-only ephemeral token issuer.
+- Keep token issuance disabled by default, authenticate it with a separate local bearer secret, and constrain tokens to one short-lived session and an approved Live model/configuration.
+- Add mocked tests and Thunder Client instructions. Do not make real Gemini calls as part of tests or builds.
+
+**Acceptance:** all existing practice behavior remains keyless; health/config endpoints make no external requests; the token endpoint rejects production, non-loopback, cross-origin, unauthorized, oversized, and invalid requests; provider errors are sanitized; test, lint, typecheck, build, dependency audits, and whitespace checks pass.
+
+### Phase 7B — Live session experience (not started)
+
+- Only after explicit approval, add the client Live connection flow using the short-lived token; keep the permanent API key on the server.
+- Add clear user consent and privacy information before audio or transcripts are sent to Google. Preserve the browser speech and typed fallback paths.
+- Verify model access, regional/account availability, free-tier quotas, and zero-cost operation manually before enabling any provider call.
+
+**Acceptance:** learners understand when audio leaves the browser; missing credentials or provider failures leave the existing keyless experience usable; token/model configuration is not exposed beyond the permitted client session; no model output is presented as measured analytics.
+
 ## Time and scope guardrail
 
 The hackathon deadline is **November 30, 2026 at 11:59 PM** with no additional development budget. Prefer a reliable keyless Growth Loop and a small number of scenarios over unfinished integrations. Gemini features remain optional. This plan is a sequence of acceptance gates, not a commitment to ship every stretch feature before the deadline.

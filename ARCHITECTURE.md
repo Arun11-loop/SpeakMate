@@ -18,6 +18,7 @@ src/
     progress/               Growth Loop attempt history and comparisons
     profile/                Learner-controlled skill profile
   lib/
+    api/                     JSON responses, bounded JSON, local auth, rate limiting
     speech/                 Web Speech capability checks and browser adapter
     audio/                  Web Audio measurements with explicit definitions
     ai/                     Server-side Gemini adapters and response schemas
@@ -25,14 +26,18 @@ src/
     env/                    Server-only environment configuration
 ```
 
+Phase 7A adds `src/lib/ai/gemini-config.ts`, `gemini-provider.ts`, and `live-instructions.ts`, plus Node-runtime handlers at `/api/health`, `/api/config`, and `/api/voice/token`. The SDK provider is server-only and initializes lazily. Feedback generation and Live session streaming remain out of scope.
+
 Create feature modules incrementally as each phase is approved; this outline is a target structure, not a requirement to create empty folders now.
 
 ## Boundaries and data flow
 
 - **UI and orchestration:** App Router pages and feature components manage the practice experience. Browser-only APIs belong in client components or client-side adapters.
-- **Speech input:** a speech adapter reports availability, permission, and recognition state before starting. The Web Speech API is the zero-key path and can vary by browser. Typed practice remains available when recognition is unsupported or denied.
+- **Speech input:** a speech adapter reports availability, permission, and recognition state before starting. The Web Speech API is the zero-key path and can vary by browser. Typed practice remains available when recognition is unsupported or denied. `GET /api/config` reports this as `features.browserSpeech.fallbackAvailable: true`; server-side browser capability is `unknown`, and the browser performs its own recognition check.
 - **Audio observations:** the Web Audio API may derive clearly defined measures from an actual local audio session. It must not infer traits that the signal cannot support; show limitations beside results.
-- **AI services:** optional Gemini Live and text feedback calls go through server-side adapters or route handlers. Validate inputs and structured outputs; never expose `GEMINI_API_KEY` to a browser bundle. AI failure must leave keyless practice usable.
+- **AI services:** the official `@google/genai` SDK is used only in the server-only provider. `GET /api/health` and `GET /api/config` make no provider requests. The token route checks the existing typed scenario configuration, uses an allowlisted server model, requests a single-use constrained ephemeral token, and applies a short request timeout. The permanent `GEMINI_API_KEY` is never returned or logged. The config response reports provider verification as `not-checked`; a configured key does not imply Gemini is reachable or that the model is available to the account.
+- **Token endpoint boundary:** token issuance is disabled by default, development-only, and the npm dev script binds Next.js to `127.0.0.1`. The route also requires a same-origin loopback request and a separate local bearer secret of at least 32 characters. Host and Origin checks are CSRF/loopback checks, not authentication. A process-local limit allows at most five token requests per minute. No token endpoint is enabled in production.
+- **Gemini data flow:** the token request includes only the selected scenario's existing prompt/objective and its validated difficulty, language, and audience context. It does not accept learner transcripts or audio. If a later client uses the ephemeral token for Live sessions, audio and related conversation content will be sent directly from that browser to Google; this is not implemented in Phase 7A and requires a clear learner disclosure and an account-terms review first.
 - **Session results:** `useVoicePractice` snapshots each completed session into a typed in-memory result with a baseline/retry marker, raw transcript review entries, measured timing, and derived analytics. Results are not persisted and are cleared on navigation away from the studio.
 - **Speech analytics:** `session-analytics.ts` counts words and conservative filler tokens from original browser-recognized text only. It excludes typed turns, distinguishes complete from incomplete responses, rejects invalid duration values, and returns `null` where a measurement is unavailable. Pace is an estimate over active listening time, which can include silence. The engine makes no claims about confidence, emotion, intelligence, accent, pronunciation, or precise pauses.
 - **Feedback:** `session-analysis.tsx` displays the evidence and one explicit rule-based practice suggestion. Thresholds are prototype prompts rather than universal communication targets. A typed comparison contract is reserved for future Growth Loop work; comparisons are not calculated yet.
@@ -41,6 +46,8 @@ Create feature modules incrementally as each phase is approved; this outline is 
 ## Configuration and runtime
 
 - Next.js, React, TypeScript, Tailwind CSS, ESLint, and npm are the only baseline dependencies.
-- `.env.example` documents optional server-only integration settings. The app must build and start when these settings are absent.
+- `.env.example` documents optional server-only integration settings. `GEMINI_LIVE_ENABLED` defaults to `false`; a local issuer secret is required in addition to the API key. The app must build and start when these settings are absent.
+- Model identifiers are configurable but validated against the documented Phase 7A allowlist. The current default Live model is `gemini-3.8-live`; `gemini-3.1-flash-live-preview` is retained as a legacy preview option. The feedback model is `gemini-3.5-flash-lite`, but the feedback endpoint is not implemented.
+- The SDK `Tokens.create` method in pinned `@google/genai` 3.6.1 documents ephemeral token support on `v1alpha`; the current Live ephemeral-token guide shows `v1beta`. Phase 7A follows the installed SDK's explicit method contract and keeps the version isolated for review when the SDK changes.
 - Use system fonts to avoid network-dependent font downloads during production builds.
 - Docker Compose and a GitHub Actions Docker build check remain future delivery work. Docker is not required for local development.

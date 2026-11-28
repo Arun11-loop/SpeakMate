@@ -156,6 +156,33 @@ Use a supported browser on `localhost` or another secure origin. Start a scenari
 
 These live checks are still outstanding; a successful build and mocked/unit tests do not establish microphone behavior or browser speech-service accuracy.
 
+## Phase 7A Gemini API foundation — 2026-11-28
+
+### Automated coverage
+
+- Added 51 mocked checks across four test files; no test calls the Gemini API.
+- Configuration tests cover keyless defaults, model allowlists, strict enable flags, blank credentials, and local issuer-secret validation.
+- Provider tests cover lazy client creation, configured model and session constraints, one-use expiry settings, SDK API version and timeout, malformed provider results, and sanitized auth/quota/model/timeout/network/unexpected errors.
+- API tests cover health and config responses, secret non-disclosure, keyless and disabled states, endpoint production/origin/auth guards, request content type and size limits, scenario validation, provider error mapping, rate limiting, and no-store token responses.
+- The original 65 tests remain. Final suite: 116 tests passed, 0 failed, across 12 test files.
+
+### Verification results
+
+- `npm test` — passed: 116 tests passed, 0 failed, across 12 test files.
+- `npm run lint` — passed with no warnings.
+- `npm run typecheck` — passed.
+- `npm run build` — passed. `/api/config` and `/api/voice/token` are dynamic; `/api/health` is static and provider-independent.
+- `npm audit` — passed: 0 vulnerabilities.
+- `npm audit --omit=dev` — passed: 0 vulnerabilities.
+- `git diff --check` — passed; Git emitted only configured LF-to-CRLF working-copy warnings.
+- At that verification point, `.env.local` was absent and ignored by `.gitignore`; `.env.example` remains tracked.
+- `npm start -- --hostname 127.0.0.1 --port 3101` — Next.js reported `Ready` without `.env.local`. Subsequent local HTTP requests timed out in the execution environment, so no HTTP status is claimed for the running process.
+- No API key was created or used, and no live Gemini request was made. Provider availability, model access, and account-specific free-tier quota remain unverified.
+
+### Manual/provider verification still required
+
+Only send a success-bound `POST /api/voice/token` after approving a real Gemini request. A keyless POST while Live is disabled is safe and stops before provider access. A successful token response verifies token provisioning only; it does not verify a browser Live session, which belongs to Phase 7B. The token endpoint remains disabled by default and unavailable in production.
+
 ## Phase 4 post-session analysis visibility fix — 2026-11-28
 
 ### Root cause found
@@ -192,3 +219,41 @@ These live checks are still outstanding; a successful build and mocked/unit test
 4. Complete one valid spoken response, then finish early. Confirm its actual word, pace, filler, and timing measurements appear even though the other prompts were not completed.
 5. Correct a transcript and confirm both the original recognition and correction remain visible, while measures continue to use the original.
 6. Test keyboard navigation, reduced motion, and narrow-screen layout; then start another session and confirm the prior current result is cleared.
+
+## Phase 7A Next.js loopback URL normalization fix — 2026-11-28
+
+### Confirmed root cause and fix
+
+- Next.js 16.4.6 `NextRequest`/`NextURL` normalizes `http://127.0.0.1:3000/...` to an internal URL with hostname `localhost`. The actual development server showed `protocol=http:`, `hostname=localhost`, `port=3000`, while the incoming `Host` and `Origin` remained `127.0.0.1:3000` and `http://127.0.0.1:3000`. The former check compared the normalized hostname directly to `127.0.0.1`, causing the false `403 LOCAL_ORIGIN_REQUIRED`.
+- The guard now accepts the verified Next.js `localhost` normalization only when the external Host and canonical Origin still exactly match `127.0.0.1` on the normalized request URL's port. HTTP-only, same-origin, port, external-host, and malformed-header checks remain strict. The dev script still binds exclusively to `127.0.0.1`; development-only checks, bearer authentication, rate limiting, and disabled-by-default behavior are unchanged.
+- Added regression coverage for the actual `NextRequest` normalization and rejected cross-origin, wrong-port, external-host, and malformed Origin/Host cases. All 116 prior tests remain; the expanded suite has 126 tests.
+- Temporary request-metadata logging was removed after the live reproduction. No authorization headers, tokens, keys, or request bodies were logged.
+
+### Verification results
+
+- `npm test` — passed: 126 tests passed across 12 files.
+- `npm run lint` — passed.
+- `npm run typecheck` — passed.
+- `npm run build` — passed; `/api/config` and `/api/voice/token` remain dynamic routes.
+- `npm audit` — passed: 0 vulnerabilities.
+- `git diff --check` — passed; Git emitted only the repository's LF-to-CRLF working-copy warnings.
+- Actual HTTP before/after against `npm run dev` on `127.0.0.1:3000` — with the original strict hostname check temporarily restored, the keyless POST returned `403 LOCAL_ORIGIN_REQUIRED`; the permitted metadata showed `http:`, `localhost`, port `3000`, Host `127.0.0.1:3000`, and Origin `http://127.0.0.1:3000`. With the fix reapplied, the same POST returned `503 GEMINI_LIVE_DISABLED`. `.env.local` had no nonblank Gemini API key or local issuer secret, and Live was disabled, so neither request made a Gemini call or issued a token.
+
+## Phase 7A config endpoint loopback normalization fix — 2026-11-28
+
+### Root cause and fix
+
+- `GET /api/config` duplicated the previous loopback check and compared `request.url`'s hostname directly with `127.0.0.1`, then compared `Host` with the normalized URL host. Under Next.js 16.4.6, a local `NextRequest` URL normalizes to `localhost`, so a valid `127.0.0.1` request incorrectly reported `live.tokenIssuanceConfigured: false`.
+- The config route now uses the shared `isLocalLoopbackRequest` helper. It accepts the verified internal `localhost` normalization only when the external Host is exactly `127.0.0.1` on the same port. It does not require Origin or Authorization. The POST route retains its stricter same-origin check and mandatory bearer authentication.
+- Regression coverage verifies a normalized `NextRequest` with no Origin or Authorization, true token-issuance configuration from synthetic settings, rejected external/malformed Hosts and mismatched ports, and production mode. All 126 prior tests remain in the expanded suite, which now has 131 tests.
+
+### Verification results
+
+- `npm test` — passed: 131 tests across 12 files.
+- `npm run lint` — passed.
+- `npm run typecheck` — passed.
+- `npm run build` — passed from a temporary source copy that excluded `.env.local`.
+- `npm audit` — passed: 0 vulnerabilities.
+- `npm audit --omit=dev` — passed: 0 vulnerabilities.
+- `git diff --check` — passed after the documentation update.
+- No development server or Gemini request is used for this verification.
