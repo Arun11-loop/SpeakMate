@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { transitionSessionState } from "./session-machine";
+import { isSessionActive, transitionSessionState } from "./session-machine";
 
 describe("voice session state transitions", () => {
   it("does not advance after recognition stops until Done Speaking is selected", () => {
@@ -51,6 +51,12 @@ describe("voice session state transitions", () => {
       hasNext: false,
       promptAvailable: false,
     })).toBe("completed");
+  });
+
+  it("treats closing speech as presentation after the practice timer has stopped", () => {
+    expect(isSessionActive("speaking")).toBe(true);
+    expect(isSessionActive("closing")).toBe(false);
+    expect(isSessionActive("completed")).toBe(false);
   });
 
   it("supports typed fallback and its own multi-turn completion", () => {

@@ -1,6 +1,7 @@
 import type { SessionMode } from "@/features/practice/session-machine";
 
 export type TranscriptSource = "speech" | "typed";
+export type TranscriptCompletion = "completed" | "incomplete";
 
 export type TranscriptEntry = {
   id: string;
@@ -10,6 +11,7 @@ export type TranscriptEntry = {
   source: TranscriptSource;
   createdAt: number;
   listeningDurationMs: number;
+  completion: TranscriptCompletion;
   originalText?: string;
   corrected: boolean;
 };
@@ -81,6 +83,7 @@ export function createTranscriptEntry(input: {
   mode: SessionMode;
   createdAt: number;
   listeningDurationMs: number;
+  completion?: TranscriptCompletion;
 }): TranscriptEntry {
   const text = input.text.trim();
   return {
@@ -91,6 +94,7 @@ export function createTranscriptEntry(input: {
     source: input.mode === "voice" ? "speech" : "typed",
     createdAt: input.createdAt,
     listeningDurationMs: input.mode === "voice" ? input.listeningDurationMs : 0,
+    completion: input.completion ?? "completed",
     ...(input.mode === "voice" ? { originalText: text } : {}),
     corrected: false,
   };
@@ -104,6 +108,7 @@ export function createSpeechTranscriptSnapshot(input: {
   text: string;
   createdAt: number;
   listeningDurationMs: number;
+  completion?: TranscriptCompletion;
 }): TranscriptEntry {
   return createTranscriptEntry({ ...input, mode: "voice" });
 }

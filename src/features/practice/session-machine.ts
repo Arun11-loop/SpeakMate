@@ -95,6 +95,5 @@ export function isSessionActive(state: VoiceSessionState): boolean {
     state === "listening" ||
     state === "processing" ||
     state === "speaking" ||
-    state === "closing" ||
     state === "typing";
 }

@@ -1,8 +1,8 @@
 # SpeakMate development plan
 
-The plan keeps the prototype runnable without paid services or credentials. A phase is complete only when its acceptance criteria are met and reported. Work beyond Phase 1 requires user approval.
+The plan keeps the prototype runnable without paid services or credentials. A phase is complete only when its acceptance criteria are met and reported. Work proceeds only on phases approved by the user.
 
-## Phase 1 — Foundation (current phase)
+## Phase 1 — Foundation (implemented)
 
 - Scaffold Next.js App Router with TypeScript, Tailwind CSS, ESLint, and npm.
 - Add product, architecture, and development guidance; configure environment and Git hygiene.
@@ -10,7 +10,7 @@ The plan keeps the prototype runnable without paid services or credentials. A ph
 
 **Acceptance:** the app starts without credentials; the page shows the product name, tagline, and development status; lint, TypeScript, and production build complete successfully; startup is checked locally; no external font fetch is needed.
 
-## Phase 2 — Practice shell and scenario design
+## Phase 2 — Practice shell and scenario design (implemented)
 
 - Establish accessible navigation and a compact practice flow for a few placement and early-career scenarios.
 - Define typed scenario, attempt, and learner settings contracts before building feedback UI.
@@ -18,7 +18,7 @@ The plan keeps the prototype runnable without paid services or credentials. A ph
 
 **Acceptance:** a learner can choose a scenario and understand the practice steps; all controls work with keyboard navigation; voice is not claimed as available before a support check; the app still works without secrets or a database.
 
-## Phase 3 — Keyless speaking practice
+## Phase 3 — Keyless speaking practice (implemented)
 
 - Add a browser capability adapter for Web Speech recognition and honest unsupported/denied/error states.
 - Let learners complete a practice attempt, review the recognized transcript, edit it if needed, and retry.
@@ -26,13 +26,14 @@ The plan keeps the prototype runnable without paid services or credentials. A ph
 
 **Acceptance:** no microphone permission is requested until the learner starts voice practice; results are explicitly identified as browser speech recognition; unsupported browsers can complete typed practice; the main path works with no API key.
 
-## Phase 4 — Growth Loop and grounded coaching
+## Phase 4 — Evidence-based speech analytics and post-session analysis (implemented)
 
-- Implement Speak, Analyze, Coach, Retry, Compare, and Transfer as a clear sequence.
-- Start with transparent observations derived from available attempt data; optionally add Gemini text feedback through a server-only route.
-- Capture before/after evidence and let the learner decide whether feedback was useful.
+- Count words, conservative filler words and potential filler phrases from original browser-recognized text; estimate speaking pace only where enough finalized speech and measured listening time are available.
+- Separate typed responses, corrected transcript text, incomplete responses, completed listening time, and unassigned listening time.
+- Show a responsive post-session analysis with response details, methodology, unavailable states, and one transparent rule-based practice suggestion.
+- Keep a typed result model for baseline and retry attempts and a future comparison contract. Results remain in memory; the full Speak → Analyze → Coach → Retry → Compare → Transfer loop is not implemented.
 
-**Acceptance:** each coaching point links to evidence or is labeled as a suggestion; unavailable analysis is not filled with invented scores; a learner can retry and compare attempts; absence or failure of Gemini leaves practice usable.
+**Acceptance:** completed or early-finished sessions produce a result from actual session data; typed text and corrections do not affect speech measurements; invalid, missing, zero, incomplete, or too-short values never create fabricated metrics; rule triggers are disclosed as prototype prompts, not universal targets. Vitest, lint, TypeScript, production build and dependency audits pass; real-browser speech behavior still requires manual validation.
 
 ## Phase 5 — Adaptive difficulty and communication transfer
 

@@ -42,6 +42,11 @@ import {
   type RecognitionEndIntent,
 } from "@/features/practice/voice-session-logic";
 import type { PracticeScenario } from "@/features/practice/scenarios";
+import {
+  createPracticeSessionResult,
+  type PracticeSessionResult,
+  type SessionAttempt,
+} from "@/features/practice/session-analytics";
 
 type RecognitionFailure = { message: string; fatal: boolean };
 
@@ -102,9 +107,12 @@ export function useVoicePractice(scenario: PracticeScenario) {
   const [notice, setNotice] = useState<string>();
   const [sessionElapsedMs, setSessionElapsedMs] = useState(0);
   const [listeningDurationMs, setListeningDurationMs] = useState(0);
+  const [sessionResult, setSessionResult] = useState<PracticeSessionResult | null>(null);
+  const [sessionResults, setSessionResults] = useState<PracticeSessionResult[]>([]);
 
   const mountedRef = useRef(true);
   const recognitionRef = useRef<ReturnType<typeof createBrowserRecognition> | null>(null);
+  const finishFallbackTimerRef = useRef<number | undefined>(undefined);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const bufferRef = useRef<RecognitionTranscriptBuffer>(emptyRecognitionBuffer());
   const endIntentRef = useRef<RecognitionEndIntent>(null);
@@ -115,6 +123,12 @@ export function useVoicePractice(scenario: PracticeScenario) {
   const recognitionResultCountRef = useRef(0);
   const responseCommittedRef = useRef(false);
   const transcriptSequenceRef = useRef(0);
+  const sessionResultSequenceRef = useRef(0);
+  const transcriptsRef = useRef<TranscriptEntry[]>([]);
+  const sessionResultsRef = useRef<PracticeSessionResult[]>([]);
+  const attemptRef = useRef<SessionAttempt>({ kind: "baseline", number: 1, baselineSessionId: "" });
+  const sessionRecordedRef = useRef(false);
+  const sessionStartedAtRef = useRef<number | undefined>(undefined);
   const listeningClockRef = useRef<ListeningClock>(createListeningClock());
   const sessionActiveSinceRef = useRef<number | undefined>(undefined);
   const sessionElapsedBeforeRef = useRef(0);
@@ -125,8 +139,53 @@ export function useVoicePractice(scenario: PracticeScenario) {
   const playPromptRef = useRef<(index: number, promptMode: SessionMode, preserveResponse?: boolean) => void>(() => {});
   const resumeSessionRef = useRef<() => void>(() => {});
   const continueAfterResponseRef = useRef<(responseMode: SessionMode) => void>(() => {});
-  const saveSpeechTranscriptRef = useRef<() => boolean>(() => false);
+  const saveSpeechTranscriptRef = useRef<(completion?: "completed" | "incomplete") => boolean>(() => false);
   const finishSessionRef = useRef<() => void>(() => {});
+
+  const clearFinishFallback = useCallback(() => {
+    if (finishFallbackTimerRef.current !== undefined) {
+      window.clearTimeout(finishFallbackTimerRef.current);
+      finishFallbackTimerRef.current = undefined;
+    }
+  }, []);
+
+  const appendTranscript = useCallback((entry: TranscriptEntry) => {
+    const next = [...transcriptsRef.current, entry];
+    transcriptsRef.current = next;
+    setTranscripts(next);
+  }, []);
+
+  const updateTranscript = useCallback((id: string, text: string) => {
+    const next = correctTranscriptEntry(transcriptsRef.current, id, text);
+    transcriptsRef.current = next;
+    setTranscripts(next);
+  }, []);
+
+  const recordSessionResult = useCallback((actualSessionDurationMs: number) => {
+    if (sessionRecordedRef.current) return;
+    sessionRecordedRef.current = true;
+    const completedAt = Date.now();
+    const startedAt = sessionStartedAtRef.current ?? completedAt;
+    const id = `${scenario.id}-${completedAt}-${++sessionResultSequenceRef.current}`;
+    const attempt = {
+      ...attemptRef.current,
+      baselineSessionId: attemptRef.current.baselineSessionId || id,
+    };
+    const result = createPracticeSessionResult({
+      id,
+      scenarioId: scenario.id,
+      attempt,
+      startedAt,
+      completedAt,
+      actualSessionDurationMs,
+      aggregateListeningDurationMs: currentListeningTotal(listeningClockRef.current, monotonicNow()),
+      transcripts: transcriptsRef.current,
+    });
+    const nextResults = [...sessionResultsRef.current, result];
+    sessionResultsRef.current = nextResults;
+    setSessionResults(nextResults);
+    setSessionResult(result);
+  }, [scenario.id]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -139,6 +198,7 @@ export function useVoicePractice(scenario: PracticeScenario) {
     return () => {
       mountedRef.current = false;
       window.clearTimeout(supportTimer);
+      clearFinishFallback();
       recognitionTokenRef.current += 1;
       cleanupBrowserSpeech(recognitionRef.current);
       recognitionRef.current = null;
@@ -147,7 +207,7 @@ export function useVoicePractice(scenario: PracticeScenario) {
       sessionActiveSinceRef.current = undefined;
       listeningClockRef.current = { ...listeningClockRef.current, startedAt: undefined };
     };
-  }, []);
+  }, [clearFinishFallback]);
 
   useEffect(() => {
     promptsRef.current = prompts;
@@ -181,6 +241,7 @@ export function useVoicePractice(scenario: PracticeScenario) {
       if (!sessionStartedRef.current) {
         sessionStartedRef.current = true;
         sessionElapsedBeforeRef.current = 0;
+        sessionStartedAtRef.current = Date.now();
         listeningClockRef.current = createListeningClock();
         setSessionElapsedMs(0);
         setListeningDurationMs(0);
@@ -190,7 +251,11 @@ export function useVoicePractice(scenario: PracticeScenario) {
 
     sessionStateRef.current = next;
     setSessionState(next);
-  }, []);
+    // The practice ends as soon as learner input ends. Closing speech is
+    // presentation only; a stalled speechSynthesis callback must not gate the
+    // session result or post-session analysis.
+    if (next === "closing" || next === "completed") recordSessionResult(sessionElapsedBeforeRef.current);
+  }, [recordSessionResult]);
 
   const closeListeningSegment = useCallback(() => {
     const previousClock = listeningClockRef.current;
@@ -220,7 +285,7 @@ export function useVoicePractice(scenario: PracticeScenario) {
     setInterimTranscript("");
   }, []);
 
-  const saveSpeechTranscript = useCallback((): boolean => {
+  const saveSpeechTranscript = useCallback((completion: "completed" | "incomplete" = "completed"): boolean => {
     if (responseCommittedRef.current) return false;
     const text = getFinalTranscript(bufferRef.current).trim();
     if (!text) return false;
@@ -239,10 +304,11 @@ export function useVoicePractice(scenario: PracticeScenario) {
       text,
       createdAt: Date.now(),
       listeningDurationMs: timing.durationMs,
+      completion,
     });
     listeningClockRef.current = timing.clock;
     responseCommittedRef.current = true;
-    setTranscripts((existing) => [...existing, entry]);
+    appendTranscript(entry);
     setListeningDurationMs(timing.clock.totalMs);
     bufferRef.current = emptyRecognitionBuffer();
     recognitionResultOffsetRef.current = 0;
@@ -250,7 +316,7 @@ export function useVoicePractice(scenario: PracticeScenario) {
     setFinalTranscript("");
     setInterimTranscript("");
     return true;
-  }, []);
+  }, [appendTranscript]);
 
   const startRecognition = useCallback((preserveResponse = false) => {
     if (!mountedRef.current) return;
@@ -306,6 +372,7 @@ export function useVoicePractice(scenario: PracticeScenario) {
 
     recognition.onend = () => {
       if (!mountedRef.current || !isFirstRecognitionEnd(token, recognitionTokenRef.current, lastEndedRecognitionTokenRef.current)) return;
+      clearFinishFallback();
       lastEndedRecognitionTokenRef.current = token;
       if (recognitionRef.current === recognition) recognitionRef.current = null;
       closeListeningSegment();
@@ -343,7 +410,7 @@ export function useVoicePractice(scenario: PracticeScenario) {
       }
 
       if (action === "finish") {
-        saveSpeechTranscriptRef.current();
+        saveSpeechTranscriptRef.current("incomplete");
         finishSessionRef.current();
         return;
       }
@@ -384,7 +451,7 @@ export function useVoicePractice(scenario: PracticeScenario) {
       setErrorMessage("The browser could not start speech recognition. Try again or continue with typed practice.");
       transition({ type: "FAIL" });
     }
-  }, [capabilities.synthesis, closeListeningSegment, resetCurrentResponse, transition]);
+  }, [capabilities.synthesis, clearFinishFallback, closeListeningSegment, resetCurrentResponse, transition]);
 
   const playPrompt = useCallback((index: number, promptMode: SessionMode, preserveResponse = false) => {
     const prompt = promptsRef.current[index];
@@ -490,7 +557,7 @@ export function useVoicePractice(scenario: PracticeScenario) {
 
   const finishSession = useCallback(() => {
     closeListeningSegment();
-    if (modeRef.current === "voice") saveSpeechTranscript();
+    if (modeRef.current === "voice") saveSpeechTranscript("incomplete");
     if (sessionStateRef.current === "typing" && modeRef.current === "typed" && draft.trim()) {
       const prompt = promptsRef.current[promptIndexRef.current];
       if (prompt) {
@@ -502,8 +569,9 @@ export function useVoicePractice(scenario: PracticeScenario) {
           mode: "typed",
           createdAt: Date.now(),
           listeningDurationMs: 0,
+          completion: "incomplete",
         });
-        setTranscripts((existing) => [...existing, entry]);
+        appendTranscript(entry);
         setDraft("");
       }
     }
@@ -518,7 +586,7 @@ export function useVoicePractice(scenario: PracticeScenario) {
     setNotice(undefined);
     transition({ type: "START_CLOSING", synthesisAvailable: capabilities.synthesis });
     if (capabilities.synthesis) speakClosingMessage();
-  }, [capabilities.synthesis, closeListeningSegment, draft, saveSpeechTranscript, speakClosingMessage, transition]);
+  }, [appendTranscript, capabilities.synthesis, closeListeningSegment, draft, saveSpeechTranscript, speakClosingMessage, transition]);
 
   const startVoicePractice = useCallback(async () => {
     setErrorMessage(undefined);
@@ -643,21 +711,31 @@ export function useVoicePractice(scenario: PracticeScenario) {
 
   const finishPractice = useCallback(() => {
     if (recognitionRef.current) {
+      const pendingRecognition = recognitionRef.current;
       endIntentRef.current = "finish";
       pendingResumeRef.current = false;
       closeListeningSegment();
       transition({ type: "DONE_SPEAKING" });
-      try { recognitionRef.current.stop(); } catch {
+      clearFinishFallback();
+      finishFallbackTimerRef.current = window.setTimeout(() => {
+        if (!mountedRef.current || recognitionRef.current !== pendingRecognition || endIntentRef.current !== "finish") return;
         forceStopRecognition();
-        saveSpeechTranscript();
+        saveSpeechTranscript("incomplete");
+        finishSessionRef.current();
+      }, 1_500);
+      try { recognitionRef.current.stop(); } catch {
+        clearFinishFallback();
+        forceStopRecognition();
+        saveSpeechTranscript("incomplete");
         finishSession();
       }
       return;
     }
     finishSession();
-  }, [closeListeningSegment, finishSession, forceStopRecognition, saveSpeechTranscript, transition]);
+  }, [clearFinishFallback, closeListeningSegment, finishSession, forceStopRecognition, saveSpeechTranscript, transition]);
 
   const startAnotherSession = useCallback(() => {
+    clearFinishFallback();
     recognitionTokenRef.current += 1;
     cleanupBrowserSpeech(recognitionRef.current);
     recognitionRef.current = null;
@@ -673,6 +751,15 @@ export function useVoicePractice(scenario: PracticeScenario) {
     sessionActiveSinceRef.current = undefined;
     sessionElapsedBeforeRef.current = 0;
     sessionStartedRef.current = false;
+    sessionStartedAtRef.current = undefined;
+    sessionRecordedRef.current = false;
+    const previousAttempts = sessionResultsRef.current.filter((result) => result.scenarioId === scenario.id);
+    const baselineResult = previousAttempts.find((result) => result.attempt.kind === "baseline");
+    attemptRef.current = {
+      kind: previousAttempts.length > 0 ? "retry" : "baseline",
+      number: previousAttempts.length + 1,
+      baselineSessionId: baselineResult?.id ?? "",
+    };
     pendingResumeRef.current = false;
     resumeNeedsPromptRef.current = false;
     promptIndexRef.current = 0;
@@ -681,7 +768,9 @@ export function useVoicePractice(scenario: PracticeScenario) {
     setSessionState("idle");
     setMode(null);
     setPromptIndex(0);
+    transcriptsRef.current = [];
     setTranscripts([]);
+    setSessionResult(null);
     setFinalTranscript("");
     setInterimTranscript("");
     setDraft("");
@@ -689,7 +778,7 @@ export function useVoicePractice(scenario: PracticeScenario) {
     setNotice(undefined);
     setSessionElapsedMs(0);
     setListeningDurationMs(0);
-  }, []);
+  }, [clearFinishFallback, scenario.id]);
 
   const submitTypedResponse = useCallback(() => {
     const text = draft.trim();
@@ -707,15 +796,15 @@ export function useVoicePractice(scenario: PracticeScenario) {
       createdAt: Date.now(),
       listeningDurationMs: 0,
     });
-    setTranscripts((existing) => [...existing, entry]);
+    appendTranscript(entry);
     setDraft("");
     transition({ type: "SUBMIT_TYPED" });
     continueAfterResponse("typed");
-  }, [continueAfterResponse, draft, transition]);
+  }, [appendTranscript, continueAfterResponse, draft, transition]);
 
   const editTranscript = useCallback((id: string, text: string) => {
-    setTranscripts((entries) => correctTranscriptEntry(entries, id, text));
-  }, []);
+    updateTranscript(id, text);
+  }, [updateTranscript]);
 
   useEffect(() => {
     playPromptRef.current = playPrompt;
@@ -736,6 +825,8 @@ export function useVoicePractice(scenario: PracticeScenario) {
     promptCount: prompts.length,
     activePrompt,
     transcripts,
+    sessionResult,
+    sessionResults,
     finalTranscript,
     interimTranscript,
     draft,

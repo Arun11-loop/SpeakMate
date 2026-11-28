@@ -117,3 +117,78 @@ Browser speech recognition may use an external service; these checks do not esta
 - `npm run build` — passed. The production routes built successfully; Next.js emitted no smooth-scroll navigation warning.
 - `npm audit` — passed: 0 vulnerabilities.
 - `npm audit --omit=dev` — passed: 0 vulnerabilities.
+
+## Phase 4 speech analytics and post-session analysis — 2026-11-28
+
+### Implementation covered by the automated suite
+
+- Added a pure typed analytics module for recognized word counts, conservative definite fillers, potential “you know” phrases, per-response and overall pace estimates, filler frequency, measured listening time, response completion counts, and actual session time.
+- Analytics use original browser-recognized text. Corrected review text is retained separately; typed responses do not contribute speech metrics.
+- Completed response listening, incomplete response listening, and unassigned listening are reported separately. Zero, missing, inconsistent, invalid, empty, and too-short inputs produce unavailable values where a measurement cannot be supported.
+- The studio shows a post-session review after natural completion or early finish, with response-level observations, transcript correction, measurement methodology, and one clearly labeled rule-based suggestion. Results and retry history remain in page memory; comparison is not implemented.
+- Added 15 focused analytics tests. The prior 42 scenario, transcript, browser speech, state-machine, and voice timing regression tests remain in place.
+
+### Verification results
+
+- `npm test` — passed: 57 tests passed, 0 failed, across 6 test files (2026-11-28).
+- `npm run lint` — passed (2026-11-28).
+- `npm run typecheck` — passed (2026-11-28).
+- `npm run build` — passed (2026-11-28). `/` and `/_not-found` are static; `/practice` and `/studio` are partially prerendered.
+- `npm audit` — passed: 0 vulnerabilities (2026-11-28).
+- `npm audit --omit=dev` — passed: 0 vulnerabilities (2026-11-28).
+- `git diff --check` — passed after the final source and documentation edits (2026-11-28).
+- Browser-rendered analysis, keyboard interaction, and live speech capture were not available for verification in this environment. The automated tests validate the pure analytics logic; they do not verify microphone permission, browser recognition accuracy, or audio timing in a live browser.
+
+### Manual Phase 4 checks still required
+
+Use a supported browser on `localhost` or another secure origin. Start a scenario and complete or finish it early. Check that:
+
+1. The session analysis appears only after completion/closing. It shows the actual elapsed duration separately from the scenario’s suggested practice duration.
+2. For speech responses, compare each displayed duration with the aggregate listening time. Coach playback, prompt repeats, and paused time should not add listening duration. If the totals are inconsistent, the aggregate should be shown as unavailable.
+3. Correct a recognized transcript and confirm the edited text is available for review while word, filler, and pace measurements remain based on the original recognition.
+4. Complete a mixed voice/typed session. Confirm typed responses appear in the response count but do not affect recognized words, filler counts, or estimated pace.
+5. Finish while speaking and confirm a response with recognized text is marked incomplete. Finish after listening with no finalized text and confirm leftover listening appears as unfinished or unassigned rather than being assigned to another response.
+6. Try a very short response, silence, and a zero-duration or missing transcript case. Confirm unsupported measurements say “Unavailable” and no `NaN`, `Infinity`, score, or fabricated value appears.
+7. Review the filler panel and methodology. Exact recognized words such as “um”, “uh”, and “erm” are definite counts; “you know” is a potential phrase. Browser recognition may miss or misrecognize them.
+8. Review the suggestion and its evidence. It should be identified as rule-based, with disclosed prototype thresholds. It should not describe an accent as good/bad or claim a universal ideal speaking rate.
+9. Use Tab/Shift+Tab and screen reader labels across response edits, methodology disclosure, and **Start another practice session**. Check a narrow viewport for overflow and readable cards.
+10. Start another session and confirm the attempt is labeled Retry while earlier attempt data remains only in memory. Navigate away and return; prior results should be cleared.
+
+These live checks are still outstanding; a successful build and mocked/unit tests do not establish microphone behavior or browser speech-service accuracy.
+
+## Phase 4 post-session analysis visibility fix — 2026-11-28
+
+### Root cause found
+
+- `useVoicePractice` created `sessionResult` only when `transition()` reached `completed`. With speech synthesis enabled, the final response and early-finish paths first entered `closing`, and `completed` depended on the browser firing the closing utterance's `onend` or `onerror` callback. If neither callback arrived, the state remained `closing` and no result was created.
+- `VoiceStudio` rendered `SessionAnalysis` only when `sessionResult` was non-null. Its regular completion panel was likewise gated on `completed`. Therefore a stalled closing utterance left the session without either the analysis or a visible analysis path. No CSS rule hid `.session-analysis`; it was never mounted in that case.
+- Early finish also waited indefinitely for recognition `onend` before saving the partial response and completing the session.
+- Transcript updates themselves were synchronous in a ref before React state updates, and correction updates retained the original transcript. That data path was preserved.
+
+### Fix and regression coverage
+
+- The session result is now recorded when learner practice enters `closing` or `completed`. The practice timer freezes at that point; closing speech is presentation and cannot block the result. The result remains in React state through closing and completion until **Start another practice session** clears the current result or the studio unmounts.
+- `VoiceStudio` mounts the completion review for both `closing` and `completed`, brings it into view after the result arrives, and respects reduced-motion preferences. The review starts with **Practice Complete** and **View My Analysis**.
+- If no original browser-recognized words were captured, the review explicitly says speech analysis is unavailable. A single valid spoken response still renders its measured values.
+- Early finish now waits up to 1.5 seconds for recognition's final events, then safely snapshots any finalized words as an incomplete response and finishes the session if `onend` never arrives. Transcript refs preserve original and corrected text.
+- Added component rendering tests for the actual completion-review component and the `VoiceStudio` integration while state is `closing`, plus one-response analytics, no-speech unavailability, early-finish transcript visibility, and original/corrected transcript display. The original 57 tests remain.
+
+### Verification results
+
+- `npm test` — passed: 65 tests passed, 0 failed, across 8 test files (2026-11-28).
+- `npm run lint` — passed (2026-11-28).
+- `npm run typecheck` — passed (2026-11-28).
+- `npm run build` — passed (2026-11-28). `/` and `/_not-found` are static; `/practice` and `/studio` are partially prerendered.
+- `npm audit` — passed: 0 vulnerabilities (2026-11-28).
+- `npm audit --omit=dev` — passed: 0 vulnerabilities (2026-11-28).
+- `git diff --check` — passed after the final source and documentation changes (2026-11-28).
+- No browser was available in the computer-use environment, so this fix has component-level rendering coverage but has not yet been verified with live browser speech synthesis or microphone capture.
+
+### Manual checks still required
+
+1. In a supported browser, complete a voice session and confirm analysis appears as the closing message starts, without waiting for the synthesis callback. Confirm auto-scroll and **View My Analysis** work.
+2. Finish early during speech. Confirm recognition final events are retained when available; if recognition never ends, the session still completes after the fallback and labels the response incomplete.
+3. Finish with typed-only input or silence. Confirm **Practice Complete** appears with the unavailable-data explanation and no invented speech measurements.
+4. Complete one valid spoken response, then finish early. Confirm its actual word, pace, filler, and timing measurements appear even though the other prompts were not completed.
+5. Correct a transcript and confirm both the original recognition and correction remain visible, while measures continue to use the original.
+6. Test keyboard navigation, reduced motion, and narrow-screen layout; then start another session and confirm the prior current result is cleared.

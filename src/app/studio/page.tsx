@@ -38,7 +38,7 @@ async function ConfiguredStudio({ searchParams }: { searchParams: SearchParams }
     );
   }
 
-  return <VoiceStudio scenario={scenario} configuration={configuration} />;
+  return <VoiceStudio key={scenario.id} scenario={scenario} configuration={configuration} />;
 }
 
 export default function StudioPage({ searchParams }: { searchParams: SearchParams }) {

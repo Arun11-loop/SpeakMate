@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
-import { Icon } from "@/components/icon";
-import { VoiceOrb } from "@/components/voice-orb";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Icon } from "../../components/icon";
+import { VoiceOrb } from "../../components/voice-orb";
 import {
   configurationToSearchParams,
   difficultyOptions,
@@ -11,9 +11,10 @@ import {
   type LanguagePreference,
   type PracticeConfiguration,
   type PracticeScenario,
-} from "@/features/practice/scenarios";
-import { useVoicePractice } from "@/features/practice/use-voice-practice";
-import type { VoiceSessionState } from "@/features/practice/session-machine";
+} from "./scenarios";
+import { useVoicePractice } from "./use-voice-practice";
+import { CompletedSessionAnalysis } from "./session-analysis";
+import type { VoiceSessionState } from "./session-machine";
 
 const stateCopy: Record<VoiceSessionState, string> = {
   idle: "Ready. Choose voice practice or the typed alternative.",
@@ -53,6 +54,7 @@ export function VoiceStudio({
 }) {
   const practice = useVoicePractice(scenario);
   const [showPermissionDetails, setShowPermissionDetails] = useState(false);
+  const analysisRef = useRef<HTMLDivElement>(null);
   const params = configurationToSearchParams(configuration);
   const support = difficultyOptions.find((item) => item.id === configuration.difficulty);
   const audience = configuration.technicalAudience
@@ -61,8 +63,17 @@ export function VoiceStudio({
   const canStartVoice = practice.capabilitiesChecked && practice.capabilities.recognition && practice.capabilities.microphonePermission;
   const canPause = ["listening", "speaking", "typing"].includes(practice.sessionState);
   const canRepeat = ["listening", "paused", "speaking", "typing"].includes(practice.sessionState);
-  const canFinish = !["idle", "completed", "closing"].includes(practice.sessionState);
+  const canFinish = practice.mode !== null && !["idle", "completed", "closing"].includes(practice.sessionState);
   const canMarkVoiceResponseDone = practice.mode === "voice" && ["listening", "paused", "error"].includes(practice.sessionState);
+
+  useEffect(() => {
+    if (!practice.sessionResult || !analysisRef.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      analysisRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [practice.sessionResult]);
 
   function submitTypedResponse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,7 +120,19 @@ export function VoiceStudio({
         ) : null}
       </div>
 
-      <div className="voice-studio__grid">
+      {practice.sessionResult || ["closing", "completed"].includes(practice.sessionState) ? (
+        <div className="session-analysis-anchor" ref={analysisRef}>
+          <CompletedSessionAnalysis
+            onEditTranscript={practice.editTranscript}
+            onStartAnotherSession={practice.startAnotherSession}
+            priorAttemptCount={practice.sessionResults.filter((result) => result.scenarioId === scenario.id && result.id !== practice.sessionResult?.id).length}
+            result={practice.sessionResult}
+            scenario={scenario}
+            sessionState={practice.sessionState}
+            transcripts={practice.transcripts}
+          />
+        </div>
+      ) : <div className="voice-studio__grid">
         <section aria-labelledby="current-prompt-title" className="current-prompt-card">
           <div className="current-prompt-card__meta">
             <span className="eyebrow">Prompt {practice.promptIndex + 1} of {practice.promptCount}</span>
@@ -258,10 +281,10 @@ export function VoiceStudio({
             </div>
           </section>
         </div>
-      </div>
+      </div>}
       <div className="voice-studio__footer-note">
         <Icon name="spark" />
-        <p>This studio runs on browser speech APIs and predefined prompts. It does not use generative AI, provide coaching or speech scoring, or save session data after you leave.</p>
+        <p>This studio uses browser speech APIs, predefined prompts and transparent rule-based suggestions. It does not use generative AI or speech scoring. Session transcripts and analysis stay in memory and clear when you leave.</p>
       </div>
     </section>
   );
