@@ -26,9 +26,15 @@ The development server binds to `127.0.0.1:3000`. Open [http://127.0.0.1:3000](h
 - `GET /api/config` — safe feature configuration; it does not verify provider availability.
 - `POST /api/voice/token` — disabled by default and restricted to authorized loopback development. It requests a real Gemini ephemeral token only when explicitly configured and called.
 
+- `POST /api/feedback` — optional text-based personalized coaching after a completed session, with local bearer authorization and explicit consent. Disabled by default.
+
 See [API_TESTING.md](API_TESTING.md) before making any manual provider request. Do not run that request without explicit approval. Never put the permanent API key in a `NEXT_PUBLIC_*` variable or commit `.env.local`.
 
 The Studio defaults to **Browser Practice**. Select **Gemini Live AI Coach** only when the local config endpoint reports token issuance as configured. Read the data-use notice, enter the separate local bearer secret in the masked field, and check the consent box before starting. Live audio and conversation content are sent to Google; SpeakMate does not save raw audio or session transcripts. The browser path remains available without credentials.
+
+## Personalized feedback (Phase 7C)
+
+Browser and Gemini Live reviews include credential-free rule-based coaching. To try optional AI feedback locally, set `GEMINI_FEEDBACK_ENABLED=true` in the ignored `.env.local`, with the existing Gemini API key and local issuer secret. Restart the dev server. After completing a response, review the transcript, enter the separate local secret, read the Google data-use notice, and consent before requesting feedback. Original recognized and corrected text, coach prompts and session-wide measurements are sent; incomplete response text is excluded. Editing a transcript resets feedback and consent. The feedback is qualitative and text-based; pronunciation and confidence are not assessed. Production remains keyless, with no public AI issuer or feedback endpoint. Actual feedback model access and browser behavior require manual verification.
 
 ## Verify
 

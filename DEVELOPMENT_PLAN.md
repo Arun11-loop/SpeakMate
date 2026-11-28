@@ -78,6 +78,12 @@ The plan keeps the prototype runnable without paid services or credentials. A ph
 
 **Acceptance:** learners understand when audio leaves the browser and consent before capture; missing credentials or provider failures leave the existing keyless experience usable; token/model configuration is constrained to the approved client session; audio/transcript cleanup and error paths are verified in automated unit tests; no model output is presented as measured analytics. Real provider and microphone behavior remains pending an approved manual browser check.
 
+### Phase 7C — Optional personalized feedback (implemented; verification pending)
+
+- Provide qualitative, evidence-linked coaching in both completed-session reviews, using the existing server-side Gemini SDK and an independently enabled local feedback endpoint.
+- Require explicit consent and local bearer authorization; validate bounded completed-response data and grounded structured output. Preserve keyless rule-based coaching and reset feedback when session evidence changes.
+- Acceptance requires passing automated regression checks plus an explicitly approved real feedback request and browser session-isolation check. No acoustic, confidence or objective AI scores. The full retry/compare/transfer loop and profile are not part of this phase.
+
 ## Time and scope guardrail
 
 The hackathon deadline is **November 30, 2026 at 11:59 PM** with no additional development budget. Prefer a reliable keyless Growth Loop and a small number of scenarios over unfinished integrations. Gemini features remain optional. This plan is a sequence of acceptance gates, not a commitment to ship every stretch feature before the deadline.

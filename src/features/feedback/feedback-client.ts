@@ -4,12 +4,7 @@ import type {
   SessionSpeechAnalytics,
 } from "@/features/practice/session-analytics";
 import type { TranscriptEntry } from "@/features/practice/transcript";
-import type {
-  FeedbackLearnerResponse,
-  FeedbackPracticeMode,
-  FeedbackRequestPayload,
-  PersonalizedFeedback,
-} from "@/lib/ai/feedback-contract";
+import { validateAndGroundFeedbackResponse, type FeedbackLearnerResponse, type FeedbackPracticeMode, type FeedbackRequestPayload, type PersonalizedFeedback } from "@/lib/ai/feedback-contract";
 
 export type PublicFeedbackConfig = {
   enabled: boolean;
@@ -64,6 +59,25 @@ export function extractLiveCoachQuestions(
   return map;
 }
 
+export function hasCompletedFeedbackEvidence(transcripts: readonly TranscriptEntry[]): boolean {
+  return transcripts.some((entry) => entry.completion === "completed" &&
+    Boolean(entry.text.trim() || entry.originalText?.trim()));
+}
+
+// A new session or edited evidence must reset consent, authorization, and feedback.
+// This key stays in React memory; it is not sent or persisted.
+export function feedbackIsolationKey(input: {
+  sessionId: string;
+  practiceMode: FeedbackPracticeMode;
+  configuration: PracticeConfiguration;
+  attempt: SessionAttempt;
+  transcripts: readonly TranscriptEntry[];
+  coachQuestions?: Readonly<Record<string, string>>;
+}): string {
+  return JSON.stringify([input.sessionId, input.practiceMode, input.configuration,
+    input.attempt, input.transcripts, input.coachQuestions ?? null]);
+}
+
 export function buildFeedbackRequestPayload(input: {
   sessionId: string;
   practiceMode: FeedbackPracticeMode;
@@ -73,7 +87,7 @@ export function buildFeedbackRequestPayload(input: {
   analytics: SessionSpeechAnalytics;
   coachQuestions?: Readonly<Record<string, string>>;
 }): FeedbackRequestPayload {
-  const responses: FeedbackLearnerResponse[] = input.transcripts.map((entry) => {
+  const responses: FeedbackLearnerResponse[] = input.transcripts.filter((entry) => entry.completion === "completed").map((entry) => {
     const coachQuestion =
       input.practiceMode === "browser"
         ? entry.prompt
@@ -148,22 +162,15 @@ export function buildFeedbackFetchInit(
   };
 }
 
-export function parseFeedbackApiResponse(value: unknown): PersonalizedFeedback | undefined {
+export function parseFeedbackApiResponse(value: unknown, request: FeedbackRequestPayload): PersonalizedFeedback | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
   const feedback = (value as Record<string, unknown>).feedback;
   if (typeof feedback !== "object" || feedback === null || Array.isArray(feedback)) return undefined;
   const record = feedback as Record<string, unknown>;
-  if (
-    record.schemaVersion !== 1 ||
-    record.source !== "gemini" ||
-    typeof record.sessionId !== "string" ||
-    typeof record.overallSummary !== "string" ||
-    !Array.isArray(record.strengths) ||
-    !Array.isArray(record.improvements)
-  ) {
-    return undefined;
-  }
-  return feedback as PersonalizedFeedback;
+  if (record.schemaVersion !== 1 || record.source !== "gemini" ||
+      record.assessmentKind !== "ai-assessed" || record.sessionId !== request.sessionId ||
+      record.scenarioId !== request.scenario || typeof record.model !== "string") return undefined;
+  return validateAndGroundFeedbackResponse(record, request, record.model);
 }
 
 export function sanitizedFeedbackApiError(status: number, body: unknown): string {

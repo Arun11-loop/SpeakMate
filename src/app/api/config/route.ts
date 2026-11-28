@@ -14,6 +14,7 @@ export function GET(request: Request): Response {
     environment.liveModelSupported &&
     environment.tokenIssuerSecretValid;
   const feedbackConfigured =
+    environment.configurationIssues.length === 0 &&
     localDevelopment &&
     loopbackRequest &&
     environment.apiKeyConfigured &&

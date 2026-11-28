@@ -385,3 +385,18 @@ Before starting, verify that the Google account has free-tier access to `gemini-
 - `npm run typecheck` — passed.
 - `npm run build` — passed without `.env.local` or live Gemini API calls.
 - `git diff --check` — passed.
+
+
+## Phase 7C regression and manual acceptance
+
+New mocked tests in `src/features/feedback/feedback-client.test.ts`, `src/app/api/feedback/route.test.ts` and `src/lib/ai/gemini-feedback-provider.test.ts` cover request shape, completed-only evidence, source and timing provenance, exact response-ID quote grounding, JSON data separation, session keys, fallback, local access restrictions, bounded requests, rate limiting and sanitized errors. They do not prove model instruction compliance, microphone behavior, or actual Google service availability.
+
+Run `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm audit`, `npm audit --omit=dev`, and `git diff --check` with private credentials outside the workspace. Then manually verify:
+
+1. With credentials absent, finish a Browser Practice session and confirm deterministic coaching and its retry suggestion appear; no AI request is made. Finish without a response and confirm AI feedback is not offered.
+2. Restore credentials for approved local testing and enable the feedback flag. Confirm config availability, complete a short synthetic spoken response, and review it. Check that consent and authorization are required, then request AI feedback once. Verify each quoted excerpt matches the original or edited learner text; coach prompts are context, not learner evidence.
+3. Edit a transcript after feedback appears: the old feedback and consent disappear. Change scenario, mode or session while a request is pending: only the new session should be visible. Try a rapid double click and confirm only one POST starts. Cancellation is local and may not stop a provider request already in flight.
+4. Repeat a short completed response in Gemini Live, where pace must remain unavailable. Confirm unfinished turns do not enter the submitted learner-response list. Check that a provider failure leaves rule-based coaching and the completed-session review usable.
+5. Test keyboard access and narrow viewports. Do not claim full accessibility compliance or a real feedback test until these checks are actually performed.
+
+Feedback is text-based and client-reported measurements are not independently verified. Exact quote matching does not guarantee the semantic accuracy of AI advice. No real API calls are required by automated tests.

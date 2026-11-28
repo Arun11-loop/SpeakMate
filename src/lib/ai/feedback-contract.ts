@@ -279,7 +279,7 @@ function parseLearnerResponse(value: unknown): FeedbackLearnerResponse | undefin
 
   if (!id || promptIndex === undefined) return undefined;
   if (source !== "speech" && source !== "typed") return undefined;
-  if (completion !== "completed" && completion !== "incomplete") return undefined;
+  if (completion !== "completed") return undefined;
   if (typeof edited !== "boolean") return undefined;
   if (text === undefined || listeningDurationMs === undefined) return undefined;
 
@@ -296,6 +296,10 @@ function parseLearnerResponse(value: unknown): FeedbackLearnerResponse | undefin
     originalText = boundedString(value.originalText, MAX_RESPONSE_TEXT_CHARS, true);
     if (originalText === undefined) return undefined;
   }
+
+  if (source === "typed" && listeningDurationMs !== null) return undefined;
+  if (source === "speech" && (originalText === undefined || recognitionSource === undefined)) return undefined;
+  if (source === "speech" && !edited && originalText !== text) return undefined;
 
   let coachQuestion: string | undefined;
   if (value.coachQuestion !== undefined) {
@@ -383,7 +387,7 @@ function parseMeasurements(value: unknown): FeedbackMeasurements | undefined {
 }
 
 export function hasUsableLearnerEvidence(responses: readonly FeedbackLearnerResponse[]): boolean {
-  return responses.some((response) => response.text.trim().length > 0 || (response.originalText?.trim().length ?? 0) > 0);
+  return responses.some((response) => response.completion === "completed" && (response.text.trim().length > 0 || (response.originalText?.trim().length ?? 0) > 0));
 }
 
 export function validateFeedbackRequest(body: unknown): FeedbackValidationResult {
@@ -406,6 +410,9 @@ export function validateFeedbackRequest(body: unknown): FeedbackValidationResult
     return { ok: false, code: "INVALID_FEEDBACK_REQUEST", message: "Unsupported fields in feedback request." };
   }
 
+  if (body.audience !== undefined && typeof body.audience !== "string") {
+    return { ok: false, code: "INVALID_FEEDBACK_REQUEST", message: "Audience must be a supported string." };
+  }
   const configInput: Record<string, string | string[] | undefined> = {};
   if (typeof body.scenario === "string") configInput.scenario = body.scenario;
   if (typeof body.difficulty === "string") configInput.difficulty = body.difficulty;
@@ -452,6 +459,7 @@ export function validateFeedbackRequest(body: unknown): FeedbackValidationResult
 
   const responses: FeedbackLearnerResponse[] = [];
   let totalChars = 0;
+  const responseIds = new Set<string>();
   for (const item of body.responses) {
     const parsed = parseLearnerResponse(item);
     if (!parsed) {
@@ -461,6 +469,12 @@ export function validateFeedbackRequest(body: unknown): FeedbackValidationResult
         message: "One or more learner responses are malformed or exceed length limits.",
       };
     }
+    if (responseIds.has(parsed.id) || (parsed.source === "speech" &&
+      parsed.recognitionSource !== (practiceMode === "browser" ? "browser" : "gemini")) ||
+      (practiceMode === "gemini-live" && (parsed.source !== "speech" || parsed.listeningDurationMs !== null))) {
+      return { ok: false, code: "INVALID_FEEDBACK_REQUEST", message: "Response IDs or sources do not match the session." };
+    }
+    responseIds.add(parsed.id);
     totalChars += parsed.text.length + (parsed.originalText?.length ?? 0) + (parsed.coachQuestion?.length ?? 0);
     if (totalChars > MAX_TOTAL_TRANSCRIPT_CHARS) {
       return {
@@ -497,10 +511,6 @@ export function validateFeedbackRequest(body: unknown): FeedbackValidationResult
   };
 }
 
-function normalizeForQuoteMatch(text: string): string {
-  return text.replace(/\s+/g, " ").trim().toLowerCase();
-}
-
 function isDimension(value: unknown): value is CommunicationDimension {
   return typeof value === "string" && (COMMUNICATION_DIMENSIONS as readonly string[]).includes(value);
 }
@@ -517,19 +527,10 @@ export function findMatchingLearnerResponse(
   preferredResponseId: string,
   responses: readonly FeedbackLearnerResponse[],
 ): FeedbackLearnerResponse | undefined {
-  const normalizedQuote = normalizeForQuoteMatch(evidenceQuote);
-  if (normalizedQuote.length < 3) return undefined;
-
-  const matchesResponse = (response: FeedbackLearnerResponse): boolean => {
-    const candidates = [response.text, response.originalText].filter(
-      (item): item is string => typeof item === "string" && item.trim().length > 0,
-    );
-    return candidates.some((candidate) => normalizeForQuoteMatch(candidate).includes(normalizedQuote));
-  };
-
-  const preferred = responses.find((response) => response.id === preferredResponseId);
-  if (preferred && matchesResponse(preferred)) return preferred;
-  return responses.find(matchesResponse);
+  if (evidenceQuote.trim().length < 3) return undefined;
+  return responses.find((response) => response.id === preferredResponseId &&
+    response.completion === "completed" &&
+    [response.text, response.originalText].some((text) => text?.includes(evidenceQuote)));
 }
 
 function parseObservations(
@@ -585,7 +586,7 @@ export function validateAndGroundFeedbackResponse(
   const strengths = parseObservations(raw.strengths, request.responses);
   const improvements = parseObservations(raw.improvements, request.responses);
   if (!strengths || !improvements) return undefined;
-  if (strengths.length === 0 && improvements.length === 0) return undefined;
+  if (strengths.length === 0 || improvements.length === 0) return undefined;
 
   if (!isRecord(raw.technique)) return undefined;
   const techniqueName = cleanText(raw.technique.name, 140);

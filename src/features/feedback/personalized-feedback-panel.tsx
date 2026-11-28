@@ -11,12 +11,11 @@ import type {
   SessionSpeechAnalytics,
 } from "@/features/practice/session-analytics";
 import type { TranscriptEntry } from "@/features/practice/transcript";
-import type {
-  FeedbackPracticeMode,
-  PersonalizedFeedback,
-} from "@/lib/ai/feedback-contract";
+import { validateFeedbackRequest, type FeedbackPracticeMode, type PersonalizedFeedback } from "@/lib/ai/feedback-contract";
 import {
   buildFeedbackFetchInit,
+  feedbackIsolationKey,
+  hasCompletedFeedbackEvidence,
   buildFeedbackRequestPayload,
   parseFeedbackApiResponse,
   parsePublicFeedbackConfig,
@@ -38,17 +37,7 @@ const DIMENSION_LABELS: Record<string, string> = {
   conciseness: "Conciseness",
 };
 
-export function PersonalizedFeedbackPanel({
-  sessionId,
-  practiceMode,
-  scenario,
-  configuration,
-  attempt,
-  transcripts,
-  analytics,
-  coachQuestions,
-  initialPublicConfig = null,
-}: {
+type FeedbackPanelProps = {
   sessionId: string;
   practiceMode: FeedbackPracticeMode;
   scenario: PracticeScenario;
@@ -58,11 +47,29 @@ export function PersonalizedFeedbackPanel({
   analytics: SessionSpeechAnalytics;
   coachQuestions?: Readonly<Record<string, string>>;
   initialPublicConfig?: PublicFeedbackConfig | null;
-}) {
-  const [publicConfig, setPublicConfig] = useState<PublicFeedbackConfig | null>(initialPublicConfig);
-  const [configState, setConfigState] = useState<"loading" | "ready" | "unavailable">(
-    initialPublicConfig ? "ready" : "loading",
+};
+
+export function PersonalizedFeedbackPanel(props: FeedbackPanelProps) {
+  return <SessionFeedbackPanel key={feedbackIsolationKey(props)} {...props} />;
+}
+
+function SessionFeedbackPanel({
+  sessionId,
+  practiceMode,
+  scenario,
+  configuration,
+  attempt,
+  transcripts,
+  analytics,
+  coachQuestions,
+  initialPublicConfig = null,
+}: FeedbackPanelProps) {
+  const [fetchedConfig, setFetchedConfig] = useState<PublicFeedbackConfig | null>(null);
+  const publicConfig = initialPublicConfig ?? fetchedConfig;
+  const [fetchedConfigState, setConfigState] = useState<"loading" | "ready" | "unavailable">(
+    "loading",
   );
+  const configState = initialPublicConfig ? "ready" : fetchedConfigState;
   const [consentGiven, setConsentGiven] = useState(false);
   const [issuerSecret, setIssuerSecret] = useState("");
   const [status, setStatus] = useState<FeedbackRequestStatus>("idle");
@@ -72,14 +79,7 @@ export function PersonalizedFeedbackPanel({
   const requestEpochRef = useRef(0);
   const activeAbortRef = useRef<AbortController | null>(null);
 
-  const hasUsableEvidence = useMemo(
-    () =>
-      transcripts.some(
-        (entry) =>
-          entry.text.trim().length > 0 || (entry.originalText?.trim().length ?? 0) > 0,
-      ),
-    [transcripts],
-  );
+  const hasUsableEvidence = hasCompletedFeedbackEvidence(transcripts);
 
   const ruleBasedCoaching = useMemo(
     () =>
@@ -94,31 +94,18 @@ export function PersonalizedFeedbackPanel({
     [analytics, attempt, configuration, scenario, sessionId, transcripts],
   );
 
-  const isolationKey = `${sessionId}|${practiceMode}|${configuration.scenarioId}|${configuration.difficulty}|${configuration.language}|${configuration.technicalAudience ?? ""}`;
-
-  useEffect(() => {
-    requestEpochRef.current += 1;
-    activeAbortRef.current?.abort();
-    activeAbortRef.current = null;
-    setStatus("idle");
-    setFeedback(null);
-    setErrorMessage(null);
-    setConsentGiven(false);
-    setIssuerSecret("");
-  }, [isolationKey]);
-
   useEffect(() => {
     if (initialPublicConfig !== null) return;
     let cancelled = false;
-    setConfigState("loading");
-    void fetch("/api/config", { cache: "no-store" })
+    const controller = new AbortController();
+    void fetch("/api/config", { cache: "no-store", signal: controller.signal })
       .then(async (response) =>
         response.ok ? parsePublicFeedbackConfig(await response.json()) : undefined,
       )
       .then((parsed) => {
         if (cancelled) return;
         if (parsed) {
-          setPublicConfig(parsed);
+          setFetchedConfig(parsed);
           setConfigState("ready");
         } else {
           setConfigState("unavailable");
@@ -130,6 +117,7 @@ export function PersonalizedFeedbackPanel({
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [initialPublicConfig]);
 
@@ -140,14 +128,13 @@ export function PersonalizedFeedbackPanel({
   }, []);
 
   async function requestPersonalizedFeedback(): Promise<void> {
-    if (status === "loading" || !hasUsableEvidence) return;
+    if (activeAbortRef.current || status === "loading" || !hasUsableEvidence) return;
     if (!publicConfig?.available || !consentGiven || !issuerSecret.trim()) return;
 
-    const secret = issuerSecret;
+    const secret = issuerSecret.trim();
     setIssuerSecret("");
 
     const epoch = ++requestEpochRef.current;
-    activeAbortRef.current?.abort();
     const controller = new AbortController();
     activeAbortRef.current = controller;
 
@@ -165,9 +152,15 @@ export function PersonalizedFeedbackPanel({
         coachQuestions,
       });
 
+      const validation = validateFeedbackRequest(payload);
+      if (!validation.ok) {
+        setStatus("error");
+        setErrorMessage(validation.message + " Rule-based coaching remains available below.");
+        return;
+      }
       const response = await fetch(
         "/api/feedback",
-        buildFeedbackFetchInit(payload, secret, controller.signal),
+        buildFeedbackFetchInit(validation.value, secret, controller.signal),
       );
 
       let body: unknown = null;
@@ -185,7 +178,7 @@ export function PersonalizedFeedbackPanel({
         return;
       }
 
-      const parsed = parseFeedbackApiResponse(body);
+      const parsed = parseFeedbackApiResponse(body, validation.value);
       if (!parsed || parsed.sessionId !== sessionId) {
         setStatus("error");
         setErrorMessage(
@@ -234,7 +227,7 @@ export function PersonalizedFeedbackPanel({
         <div className="feedback-panel__notice" role="status">
           <p>
             More practice evidence is required before personalized AI feedback can be generated.
-            Speak or type at least one response in a new session.
+            Complete at least one spoken or typed response in a new session.
           </p>
         </div>
       ) : feedback ? (
@@ -301,7 +294,7 @@ export function PersonalizedFeedbackPanel({
             </article>
           </div>
 
-          <p className="feedback-panel__limitations">{feedback.limitationsNote}</p>
+          <p className="feedback-panel__limitations">Feedback is based on submitted text, which may include learner edits or recognition errors, not acoustic pronunciation or accent assessment. {feedback.limitationsNote}</p>
         </div>
       ) : (
         <>
@@ -315,7 +308,7 @@ export function PersonalizedFeedbackPanel({
             <div className="feedback-panel__request">
               <div className="feedback-panel__disclosure" role="note">
                 <p>
-                  Optional AI feedback sends your completed responses, coach prompts, and session measurements to Google ({publicConfig.model}). Free-tier content may be used by Google to improve its products; avoid confidential or identifying details.
+                  Optional AI feedback sends your completed responses (including original recognition and any corrections), associated coach prompts, and session measurements to Google ({publicConfig.model}). Free-tier content may be used by Google to improve its products; avoid confidential or identifying details.
                 </p>
               </div>
               <label className="feedback-panel__secret-label" htmlFor={`feedback-secret-${sessionId}`}>

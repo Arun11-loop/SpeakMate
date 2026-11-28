@@ -12,6 +12,7 @@ function configRequest(options: { url?: string; host?: string } = {}): NextReque
 function stubValidTokenSettings(): void {
   vi.stubEnv("GEMINI_API_KEY", "synthetic-api-key-for-tests");
   vi.stubEnv("GEMINI_LIVE_ENABLED", "true");
+  vi.stubEnv("GEMINI_FEEDBACK_ENABLED", "true");
   vi.stubEnv("GEMINI_LIVE_MODEL", "gemini-3.8-live");
   vi.stubEnv("GEMINI_FEEDBACK_MODEL", "gemini-3.5-flash-lite");
   vi.stubEnv("GEMINI_TOKEN_ISSUER_SECRET", "synthetic-local-secret-".padEnd(43, "x"));
@@ -25,6 +26,7 @@ describe("GET /api/health", () => {
   it("returns a lightweight keyless health response without contacting a provider", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     vi.stubEnv("GEMINI_LIVE_ENABLED", "false");
+    vi.stubEnv("GEMINI_FEEDBACK_ENABLED", "false");
 
     const response = getHealth();
 
@@ -39,6 +41,7 @@ describe("GET /api/config", () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("GEMINI_API_KEY", "");
     vi.stubEnv("GEMINI_LIVE_ENABLED", "false");
+    vi.stubEnv("GEMINI_FEEDBACK_ENABLED", "false");
     vi.stubEnv("GEMINI_TOKEN_ISSUER_SECRET", "");
 
     const response = getConfig(configRequest());
@@ -65,7 +68,10 @@ describe("GET /api/config", () => {
           feedback: {
             model: "gemini-3.5-flash-lite",
             enabled: false,
-            implementation: "not-included-in-phase-7a",
+            available: false,
+            modelSupported: true,
+            localDevelopmentOnly: true,
+            localAuthorizationConfigured: false,
           },
         },
       },
@@ -89,6 +95,7 @@ describe("GET /api/config", () => {
         gemini: {
           configured: true,
           providerVerification: "not-checked",
+          feedback: { enabled: true, available: true, localAuthorizationConfigured: true },
           live: {
             enabled: true,
             modelSupported: true,
@@ -117,6 +124,7 @@ describe("GET /api/config", () => {
       features: {
         gemini: {
           live: { tokenIssuanceConfigured: false },
+          feedback: { enabled: true, available: false },
         },
       },
     });
@@ -132,6 +140,7 @@ describe("GET /api/config", () => {
       features: {
         gemini: {
           configured: true,
+          feedback: { enabled: true, available: false },
           live: {
             enabled: true,
             modelSupported: true,

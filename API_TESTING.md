@@ -57,7 +57,9 @@ Expected: `200 OK`. With no `.env.local`, the response includes values similar t
         "model": "gemini-3.5-flash-lite",
         "modelSupported": true,
         "enabled": false,
-        "implementation": "not-included-in-phase-7a"
+        "available": false,
+        "localDevelopmentOnly": true,
+        "localAuthorizationConfigured": false
       }
     },
     "configurationIssues": []
@@ -191,3 +193,36 @@ The installed `@google/genai` version is `3.6.1`; both the server token issuer a
 ## SDK and model notes
 
 The installed official SDK is `@google/genai` `3.6.1`. The current [Google model catalog](https://ai.google.dev/gemini-api/docs/models) documents `gemini-3.8-live` as its default Live model and `gemini-3.5-flash-lite` as the feedback model. It lists `gemini-3.1-flash-live-preview` as a legacy preview option, so account access is not assumed. The SDK's `Tokens.create` type documents ephemeral token support on `v1alpha`; Google's current [ephemeral-token guide](https://ai.google.dev/gemini-api/docs/ephemeral-tokens) and [Live API reference](https://ai.google.dev/api/live) show `v1beta`. This implementation pins the SDK and follows its explicit `Tokens.create` contract. The Live connection client is not part of Phase 7A. Re-check the SDK and official docs before changing that version.
+
+
+## Phase 7C — `POST /api/feedback`
+
+Use `http://127.0.0.1:3000` in development only. Set `GEMINI_FEEDBACK_ENABLED=true` in ignored `.env.local` only for an approved manual request; retain the existing server key and separate local authorization secret. Restart dev. `GET /api/config` should report `features.gemini.feedback.available=true` locally, without checking Google. Production and keyless startup do not call Gemini.
+
+In Thunder Client, use POST `http://127.0.0.1:3000/api/feedback`, `Content-Type: application/json`, `Origin: http://127.0.0.1:3000`, and Bearer Auth with your local issuer secret (not the API key). Do not screenshot or export the authorization value. Use only synthetic practice data, for example:
+
+```json
+{
+  "sessionId": "manual-feedback-1",
+  "scenario": "campus-interview",
+  "difficulty": "assisted",
+  "language": "english",
+  "practiceMode": "browser",
+  "attempt": { "kind": "baseline", "number": 1, "baselineSessionId": "manual-feedback-1" },
+  "responses": [{
+    "id": "manual-response-1", "promptIndex": 0, "source": "typed",
+    "completion": "completed", "text": "I built a small app to help students practise explaining their projects.",
+    "edited": false, "listeningDurationMs": null, "coachQuestion": "Tell me about your project."
+  }],
+  "measurements": {
+    "recognizedWordCount": null, "estimatedSpeakingPaceWpm": null,
+    "recognizedFillerCount": null, "potentialFillerPhraseCount": null,
+    "fillerOccurrencesPer100Words": null, "actualSessionDurationMs": null,
+    "aggregateListeningDurationMs": null, "completedResponseCount": 1,
+    "completedSpeechResponseCount": 0, "incompleteResponseCount": 0,
+    "typedResponseCount": 1, "spokenResponseCount": 0
+  }
+}
+```
+
+Without authorization, expect 401; with a nonmatching Origin, 403; with an empty responses array and valid authorization, 400. None should contact Google. With explicit approval, make one authorized valid request; if the provider succeeds, expect 200 with `feedback.source=gemini`, `assessmentKind=ai-assessed`, the same session ID, grounded observations, technique, goal and retry challenge. Verify the evidence quotes manually. The request limit is 32 KiB, at most 20 responses, 2,000 characters per response text, 500 per coach prompt, and 12,000 combined transcript/prompt characters. Local rate limit is ten requests per process per minute; provider quotas are separate. Do not retry repeatedly after a provider error. Timeout, quota, invalid response and unavailable model errors leave rule-based coaching intact. Remove sensitive request history afterward. The actual provider schema/model/SDK behavior remains unverified until a real request succeeds.

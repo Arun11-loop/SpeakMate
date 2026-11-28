@@ -91,11 +91,10 @@ export function buildRuleBasedCoaching(input: {
     ? technicalAudienceOptions.find((item) => item.id === input.configuration.technicalAudience)
     : undefined;
 
-  const hasTypedOnly =
-    input.transcripts.length > 0 &&
-    input.transcripts.every((entry) => entry.source === "typed");
+  const completed = input.transcripts.filter((entry) => entry.completion === "completed");
+  const hasTypedOnly = completed.length > 0 && completed.every((entry) => entry.source === "typed");
 
-  const hasUsableText = input.transcripts.some(
+  const hasUsableText = completed.some(
     (entry) => entry.text.trim().length > 0 || (entry.originalText?.trim().length ?? 0) > 0,
   );
 
@@ -107,9 +106,9 @@ export function buildRuleBasedCoaching(input: {
   const dimension = targetDimensionForRule(suggestion.ruleId, input.scenario);
 
   const evidence = !hasUsableText
-    ? "No learner speech or typed response was captured in this session yet."
+    ? "No usable completed learner response is available yet."
     : hasTypedOnly
-      ? `You completed ${input.transcripts.length} typed ${input.transcripts.length === 1 ? "response" : "responses"}. Typed text is excluded from speech timing and filler counts.`
+      ? `You completed ${completed.length} typed ${completed.length === 1 ? "response" : "responses"}. Typed text is excluded from speech timing and filler counts.`
       : suggestion.evidence;
 
   const action = !hasUsableText

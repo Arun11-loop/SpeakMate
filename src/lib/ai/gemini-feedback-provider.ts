@@ -15,7 +15,7 @@ import {
 } from "@/lib/ai/feedback-instructions";
 
 export const GEMINI_FEEDBACK_API_VERSION = "v1beta";
-export const GEMINI_FEEDBACK_TIMEOUT_MS = 12_000;
+export const GEMINI_FEEDBACK_TIMEOUT_MS = 45_000;
 
 export class GeminiFeedbackProviderError extends Error {
   constructor(
@@ -106,6 +106,7 @@ export function createGeminiFeedbackProvider(
         },
       });
 
+      if (controller.signal.aborted) throw new GeminiFeedbackProviderError("PROVIDER_TIMEOUT");
       const rawText = response.text;
       if (typeof rawText !== "string" || !rawText.trim()) {
         throw new GeminiFeedbackProviderError("UNEXPECTED_PROVIDER_RESPONSE");
@@ -129,6 +130,7 @@ export function createGeminiFeedbackProvider(
 
       return validated;
     } catch (error) {
+      if (controller.signal.aborted) throw new GeminiFeedbackProviderError("PROVIDER_TIMEOUT");
       if (error instanceof GeminiFeedbackProviderError) throw error;
       if (error instanceof GeminiProviderError) throw mapSharedProviderError(error);
       throw mapSharedProviderError(classifyGeminiProviderError(error));
