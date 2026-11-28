@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { isDuplicateFinalTranscript, mergeTranscriptText, parseLiveServerMessage } from "./live-protocol";
+import {
+  advanceLiveTurn,
+  createLiveTurnAccumulator,
+  isDuplicateFinalTranscript,
+  mergeTranscriptText,
+  parseLiveServerMessage,
+} from "./live-protocol";
 
 describe("Gemini Live protocol helpers", () => {
   it("merges repeated snapshots and overlapping fragments without duplicating words", () => {
@@ -50,5 +56,90 @@ describe("Gemini Live protocol helpers", () => {
       interrupted: true,
       waitingForInput: true,
     });
+  });
+
+  it("treats unfinished inputTranscription chunks as interim instead of final segments", () => {
+    const parsed = parseLiveServerMessage({
+      serverContent: {
+        inputTranscription: { text: "I worked on", finished: false },
+      },
+    });
+
+    expect(parsed.inputInterim).toBe("I worked on");
+    expect(parsed.inputFinal).toBeUndefined();
+    expect(parsed.inputFinished).toBe(false);
+  });
+
+  it("aggregates multiple finalized transcription segments in one learner turn into a single conversational response", () => {
+    let seq = 0;
+    const nextId = () => `turn-${++seq}`;
+    let turn = createLiveTurnAccumulator();
+    const committed: Array<{ id: string; text: string; completion: string }> = [];
+    const amended: Array<{ id: string; appendText: string }> = [];
+
+    const messages = [
+      // Turn 1: 4 transcription segments across pauses before the coach replies
+      { serverContent: { inputTranscription: { text: "In my final year project", finished: false } } },
+      { serverContent: { inputTranscription: { text: "we built a campus portal", finished: true } } },
+      { serverContent: { inputTranscription: { text: "using Next.js and TypeScript", finished: true } } },
+      { serverContent: { inputTranscription: { text: "and I owned the API layer.", finished: true } } },
+      { serverContent: { outputTranscription: { text: "What trade-offs did you make?" }, modelTurn: { parts: [{ inlineData: { data: "AQI=", mimeType: "audio/pcm;rate=24000" } }] } } },
+      // Late segment arriving during coach output for the same learner turn
+      { serverContent: { inputTranscription: { text: "Specifically authentication.", finished: true } } },
+      { serverContent: { turnComplete: true } },
+      // Turn 2: 2 segments
+      { serverContent: { inputTranscription: { text: "We kept tokens short-lived", finished: true } } },
+      { serverContent: { inputTranscription: { text: "to protect user credentials.", finished: true } } },
+      { serverContent: { outputTranscription: { text: "Good practice." }, turnComplete: true } },
+    ];
+
+    for (const raw of messages) {
+      const reduction = advanceLiveTurn(turn, parseLiveServerMessage(raw), nextId);
+      turn = reduction.state;
+      committed.push(...reduction.learnerEntriesToCommit);
+      if (reduction.learnerEntryToAmend) amended.push(reduction.learnerEntryToAmend);
+    }
+
+    expect(committed).toHaveLength(2);
+    expect(committed[0]).toMatchObject({
+      text: "In my final year project we built a campus portal using Next.js and TypeScript and I owned the API layer.",
+      completion: "completed",
+    });
+    expect(amended).toEqual([{ id: committed[0].id, appendText: "Specifically authentication." }]);
+    expect(committed[1]).toMatchObject({
+      text: "We kept tokens short-lived to protect user credentials.",
+      completion: "completed",
+    });
+  });
+
+  it("commits pending turns separately when the learner interrupts the coach", () => {
+    let seq = 0;
+    const nextId = () => `turn-${++seq}`;
+    let turn = createLiveTurnAccumulator();
+    const committed: Array<{ id: string; text: string; completion: string }> = [];
+    const coachMessages: string[] = [];
+
+    const step = (raw: Parameters<typeof parseLiveServerMessage>[0]) => {
+      const reduction = advanceLiveTurn(turn, parseLiveServerMessage(raw), nextId);
+      turn = reduction.state;
+      committed.push(...reduction.learnerEntriesToCommit);
+      coachMessages.push(...reduction.coachMessagesToCommit);
+    };
+
+    step({ serverContent: { outputTranscription: { text: "Tell me about your project." }, turnComplete: true } });
+    step({ serverContent: { inputTranscription: { text: "I built a queue", finished: true } } });
+    step({ serverContent: { outputTranscription: { text: "Go on" } } });
+    step({ serverContent: { interrupted: true, inputTranscription: { text: "Actually it was a scheduler.", finished: true } } });
+    step({ serverContent: { outputTranscription: { text: "Got it." }, turnComplete: true } });
+
+    expect(committed.map((entry) => entry.text)).toEqual([
+      "I built a queue",
+      "Actually it was a scheduler.",
+    ]);
+    expect(coachMessages).toEqual([
+      "Tell me about your project.",
+      "Go on",
+      "Got it.",
+    ]);
   });
 });

@@ -40,24 +40,37 @@ function formatListeningTime(milliseconds: number): string {
   return seconds < 60 ? `${seconds.toFixed(1)} sec` : `${Math.floor(seconds / 60)} min ${Math.floor(seconds % 60)} sec`;
 }
 
-function languagePreferenceLabel(language: LanguagePreference, mode: "browser" | "gemini-live"): string {
+type PracticeMode = "browser" | "gemini-live";
+
+function languagePreferenceLabel(language: LanguagePreference, mode: PracticeMode): string {
   if (language === "english") return mode === "browser"
     ? "English · speech set to en-IN"
-    : "English preference · model speech behavior is not verified.";
+    : "English · Gemini Live guided toward conversational Indian English unless you switch languages.";
   return mode === "browser"
     ? "English with Kannada assistance · browser support not implemented. Speech is set to en-IN."
-    : "English with optional Kannada scaffolding on request · model language quality is not verified.";
+    : "English with optional Kannada scaffolding on request · Gemini Live guidance only; language accuracy varies.";
+}
+
+function supportPreferenceNote(difficulty: PracticeConfiguration["difficulty"], mode: PracticeMode): string {
+  const support = difficultyOptions.find((item) => item.id === difficulty);
+  if (!support) return "";
+  return mode === "browser"
+    ? `${support.support} Coaching cues are not active in Browser Practice.`
+    : `${support.support} Passed as guidance to the Gemini Live coach; adaptive cue depth is not enforced programmatically.`;
 }
 
 export function VoiceStudio({
   scenario,
   configuration,
+  initialMode = "browser",
 }: {
   scenario: PracticeScenario;
   configuration: PracticeConfiguration;
+  initialMode?: PracticeMode;
 }) {
   const practice = useVoicePractice(scenario);
-  const [practiceMode, setPracticeMode] = useState<"browser" | "gemini-live">("browser");
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>(initialMode);
+  const [liveEpoch, setLiveEpoch] = useState(0);
   const [showPermissionDetails, setShowPermissionDetails] = useState(false);
   const analysisRef = useRef<HTMLDivElement>(null);
   const params = configurationToSearchParams(configuration);
@@ -85,11 +98,23 @@ export function VoiceStudio({
     practice.submitTypedResponse();
   }
 
+  function switchPracticeMode(nextMode: PracticeMode) {
+    if (nextMode === practiceMode) return;
+    if (practiceMode === "browser") practice.startAnotherSession();
+    if (practiceMode === "gemini-live") setLiveEpoch((epoch) => epoch + 1);
+    setShowPermissionDetails(false);
+    setPracticeMode(nextMode);
+  }
+
   return (
     <section aria-labelledby="studio-title" className="voice-studio">
       <div className="voice-studio__header">
         <div>
-          <p className="eyebrow">Scripted browser practice · no generative AI</p>
+          <p className="eyebrow">
+            {practiceMode === "gemini-live"
+              ? "Gemini Live conversation · optional generative AI"
+              : "Scripted browser practice · no generative AI"}
+          </p>
           <h1 id="studio-title">{scenario.title}{" "}<span>Studio</span></h1>
           <p className="voice-studio__objective">{scenario.objective}</p>
         </div>
@@ -99,17 +124,37 @@ export function VoiceStudio({
       </div>
 
       <div className="voice-studio__configuration" aria-label="Selected practice configuration">
-        <span><strong>Suggested practice duration</strong> {scenario.durationMinutes} min</span>
-        <span className="voice-studio__support-setting"><strong>Support preference</strong> {support?.label}<small>{support?.support} Coaching cues are not active in this studio.</small></span>
-        <span><strong>Language</strong> {languagePreferenceLabel(configuration.language, practiceMode)}</span>
-        {audience ? <span><strong>Audience</strong> {audience.label}</span> : null}
+        <div className="voice-studio__config-card">
+          <span className="voice-studio__config-label">Suggested practice duration</span>
+          <strong className="voice-studio__config-value">{scenario.durationMinutes} min</strong>
+          <p className="voice-studio__config-note">Suggested pacing for this scenario; you can finish anytime.</p>
+        </div>
+        <div className="voice-studio__config-card voice-studio__support-setting">
+          <span className="voice-studio__config-label">Support preference</span>
+          <strong className="voice-studio__config-value">{support?.label}</strong>
+          <p className="voice-studio__config-note">{supportPreferenceNote(configuration.difficulty, practiceMode)}</p>
+        </div>
+        <div className="voice-studio__config-card">
+          <span className="voice-studio__config-label">Language</span>
+          <strong className="voice-studio__config-value">
+            {configuration.language === "english" ? "English" : "English with Kannada assistance"}
+          </strong>
+          <p className="voice-studio__config-note">{languagePreferenceLabel(configuration.language, practiceMode)}</p>
+        </div>
+        {audience ? (
+          <div className="voice-studio__config-card">
+            <span className="voice-studio__config-label">Audience</span>
+            <strong className="voice-studio__config-value">{audience.label}</strong>
+            <p className="voice-studio__config-note">{audience.description}</p>
+          </div>
+        ) : null}
       </div>
 
       <div className="voice-studio__mode-selector" role="group" aria-label="Choose practice mode">
         <button
           aria-pressed={practiceMode === "browser"}
           className={`voice-studio__mode-option${practiceMode === "browser" ? " voice-studio__mode-option--selected" : ""}`}
-          onClick={() => setPracticeMode("browser")}
+          onClick={() => switchPracticeMode("browser")}
           type="button"
         >
           <strong>Browser Practice — credential-free fallback</strong>
@@ -118,7 +163,7 @@ export function VoiceStudio({
         <button
           aria-pressed={practiceMode === "gemini-live"}
           className={`voice-studio__mode-option${practiceMode === "gemini-live" ? " voice-studio__mode-option--selected" : ""}`}
-          onClick={() => setPracticeMode("gemini-live")}
+          onClick={() => switchPracticeMode("gemini-live")}
           type="button"
         >
           <strong>Gemini Live AI Coach</strong>
@@ -128,9 +173,10 @@ export function VoiceStudio({
 
       <div hidden={practiceMode !== "gemini-live"}>
         <GeminiLivePractice
+          key={`${params.toString()}|${liveEpoch}`}
           active={practiceMode === "gemini-live"}
           configuration={configuration}
-          onSwitchToBrowser={() => setPracticeMode("browser")}
+          onSwitchToBrowser={() => switchPracticeMode("browser")}
           scenario={scenario}
         />
       </div>

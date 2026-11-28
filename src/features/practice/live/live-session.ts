@@ -1,3 +1,5 @@
+import type { PracticeConfiguration } from "../scenarios";
+
 export type LiveConnectionState =
   | "idle"
   | "requesting-permission"
@@ -57,6 +59,47 @@ export class CleanupScope {
     }
     this.cleanups = [];
   }
+}
+
+export const DEFAULT_LIVE_SESSION_LIMIT_MS = 8 * 60 * 1_000;
+
+export function configurationIsolationKey(configuration: PracticeConfiguration): string {
+  return [
+    configuration.scenarioId,
+    configuration.difficulty,
+    configuration.language,
+    configuration.technicalAudience ?? "",
+  ].join("|");
+}
+
+export type FreshLiveSessionSnapshot = {
+  state: LiveConnectionState;
+  errorMessage: null;
+  notice: null;
+  messages: never[];
+  transcripts: never[];
+  learnerDraft: string;
+  elapsedMs: number;
+  sessionLimitMs: number;
+  manualEndRequested: boolean;
+  consentGiven: boolean;
+  issuerSecret: string;
+};
+
+export function createFreshLiveSessionSnapshot(): FreshLiveSessionSnapshot {
+  return {
+    state: "idle",
+    errorMessage: null,
+    notice: null,
+    messages: [],
+    transcripts: [],
+    learnerDraft: "",
+    elapsedMs: 0,
+    sessionLimitMs: DEFAULT_LIVE_SESSION_LIMIT_MS,
+    manualEndRequested: false,
+    consentGiven: false,
+    issuerSecret: "",
+  };
 }
 
 export function sanitizedLiveError(error: unknown): string {

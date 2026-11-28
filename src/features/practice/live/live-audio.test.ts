@@ -49,10 +49,10 @@ describe("Gemini Live audio helpers", () => {
     const first = timeline.schedule(2, 0.5);
     const second = timeline.schedule(2.1, 0.25);
 
-    expect(first.startAt).toBeCloseTo(2.02);
-    expect(second.startAt).toBeCloseTo(2.52);
+    expect(first!.startAt).toBeCloseTo(2.02);
+    expect(second!.startAt).toBeCloseTo(2.52);
     const nextGeneration = timeline.interrupt(2.2);
-    expect(timeline.isCurrent(first.generation)).toBe(false);
+    expect(timeline.isCurrent(first!.generation)).toBe(false);
     expect(timeline.schedule(2.2, 0.1)).toEqual({ startAt: 2.22, generation: nextGeneration });
   });
 

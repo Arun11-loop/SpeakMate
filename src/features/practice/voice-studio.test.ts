@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({ useVoicePractice: vi.fn() }));
 vi.mock("./use-voice-practice", () => ({ useVoicePractice: mocks.useVoicePractice }));
 vi.mock("../../components/voice-orb", () => ({ VoiceOrb: () => null }));
 
+import { GeminiLivePractice } from "./live/gemini-live-practice";
 import { practiceScenarios } from "./scenarios";
 import { createPracticeSessionResult } from "./session-analytics";
 import { VoiceStudio } from "./voice-studio";
@@ -75,11 +76,53 @@ describe("VoiceStudio completion integration", () => {
 
     expect(markup).toContain("Practice Complete");
     expect(markup).toContain("aria-pressed=\"true\"");
+    expect(markup).toContain("Scripted browser practice · no generative AI");
+    expect(markup).toContain("Coaching cues are not active in Browser Practice.");
+    expect(markup).toContain("English · speech set to en-IN");
     expect(markup).toContain("Credential-free speech and typed fallback");
     expect(markup).toContain("Gemini Live AI Coach");
     expect(markup).toContain("View My Analysis");
     expect(markup).toContain("Recognized words");
     expect(markup).toContain("I explained my approach to the project team");
     expect(markup).not.toContain("Your prompt");
+  });
+
+  it("renders mode-specific studio heading, support preference, and language copy in Gemini Live mode", () => {
+    const technicalScenario = practiceScenarios[1];
+    const markup = renderToStaticMarkup(createElement(VoiceStudio, {
+      scenario: technicalScenario,
+      configuration: {
+        scenarioId: technicalScenario.id,
+        difficulty: "assisted",
+        language: "english-kannada",
+        technicalAudience: "recruiter",
+      },
+      initialMode: "gemini-live",
+    }));
+
+    expect(markup).toContain("Gemini Live conversation · optional generative AI");
+    expect(markup).not.toContain("Scripted browser practice · no generative AI");
+    expect(markup).toContain("Passed as guidance to the Gemini Live coach; adaptive cue depth is not enforced programmatically.");
+    expect(markup).not.toContain("Coaching cues are not active in Browser Practice.");
+    expect(markup).toContain("English with optional Kannada scaffolding on request · Gemini Live guidance only; language accuracy varies.");
+    expect(markup).toContain("Recruiter");
+  });
+
+  it("renders the English Gemini Live language description and sized microphone icon in the start button", () => {
+    const englishMarkup = renderToStaticMarkup(createElement(VoiceStudio, {
+      scenario,
+      configuration: { scenarioId: scenario.id, difficulty: "independent", language: "english" },
+      initialMode: "gemini-live",
+    }));
+    expect(englishMarkup).toContain("English · Gemini Live guided toward conversational Indian English unless you switch languages.");
+
+    const liveMarkup = renderToStaticMarkup(createElement(GeminiLivePractice, {
+      active: true,
+      scenario,
+      configuration: { scenarioId: scenario.id, difficulty: "assisted", language: "english" },
+      onSwitchToBrowser: vi.fn(),
+      initialPublicConfig: { tokenIssuanceConfigured: true, model: "gemini-3.8-live" },
+    }));
+    expect(liveMarkup).toMatch(/<svg[^>]*class="icon"[^>]*>.*<\/svg>\s*Start Gemini Live practice/);
   });
 });

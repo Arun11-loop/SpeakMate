@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { VoiceStudio } from "@/features/practice/voice-studio";
 import {
+  configurationToSearchParams,
   getScenario,
   validatePracticeConfiguration,
 } from "@/features/practice/scenarios";
@@ -38,7 +39,7 @@ async function ConfiguredStudio({ searchParams }: { searchParams: SearchParams }
     );
   }
 
-  return <VoiceStudio key={scenario.id} scenario={scenario} configuration={configuration} />;
+  return <VoiceStudio key={configurationToSearchParams(configuration).toString()} scenario={scenario} configuration={configuration} />;
 }
 
 export default function StudioPage({ searchParams }: { searchParams: SearchParams }) {

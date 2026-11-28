@@ -44,6 +44,7 @@ export default function PracticePage({ searchParams }: { searchParams: SearchPar
           </nav>
           <div className="practice-page__intro">
             <SectionHeading
+              as="h1"
               description="Choose a situation, set your support and language preferences, then practice with browser speech or the typed alternative. Prompts are predefined; coaching and Kannada assistance are not active yet."
               eyebrow="A practice that starts with you"
               id="practice-title"

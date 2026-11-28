@@ -19,6 +19,7 @@ export function buildLiveTokenRequest(
   };
   return {
     method: "POST",
+    cache: "no-store",
     credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",

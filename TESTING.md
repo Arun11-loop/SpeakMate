@@ -257,3 +257,131 @@ Only send a success-bound `POST /api/voice/token` after approving a real Gemini 
 - `npm audit --omit=dev` — passed: 0 vulnerabilities.
 - `git diff --check` — passed after the documentation update.
 - No development server or Gemini request is used for this verification.
+
+## Phase 7B handover audit and verification — 2026-11-28
+
+### Handover scope
+
+Phase 7B was implemented by OpenAI Codex, which reached its usage limit before completing final verification. This section documents the handover audit performed by the successor agent (Antigravity) on branch `phase-7b-recovery` at commit `3b782f6`.
+
+### Defect found and fixed
+
+**TypeScript null-safety error in `live-audio.test.ts` (TS18047 × 3).**
+
+`PlaybackTimeline.schedule()` returns `{ startAt: number; generation: number } | null` but the existing test at the "schedules contiguous playback" case accessed `.startAt` and `.generation` on the return value without a null guard. This caused `tsc --noEmit` and `npm run build` to fail. Fixed by adding non-null assertions (`!`) at lines 52–55 of the test; the logical flow of that test makes null impossible (the queue is not full), so the assertion is correct.
+
+No other genuine defects were found in the 24 changed files.
+
+### SDK and integration compatibility audit
+
+Verified against the installed `@google/genai` 3.6.1 type declarations:
+
+- `GoogleGenAI.live.connect(params: LiveConnectParameters)` exists and returns `Promise<Session>`. The code uses it correctly.
+- `Session.sendRealtimeInput(params: LiveSendRealtimeInputParameters)` and `Session.sendClientContent(params: LiveSendClientContentParameters)` are present and match the call sites.
+- `LiveSendRealtimeInputParameters.audioStreamEnd` exists and is used correctly.
+- `LiveConnectConfig.abortSignal` is a recognized field; placing it inside `config:` is correct per the type.
+- `LiveCallbacks.onmessage` receives a typed `LiveServerMessage` class (not a raw `MessageEvent`). The `parseLiveServerMessage` function accepts `LiveServerMessageShape` (a local structural type). Because `LiveServerMessage` is structurally compatible — it has the same optional `setupComplete`, `goAway`, and `serverContent` fields — the callback type contract is satisfied without a cast.
+- `LiveServerContent` fields (`interrupted`, `generationComplete`, `turnComplete`, `waitingForInput`, `inputTranscription`, `interimInputTranscription`, `outputTranscription`, `modelTurn`) match the shape expected by `parseLiveServerMessage`.
+- `onerror` callback type is `((e: ErrorEvent) => void)`. `sanitizedLiveError` accepts `unknown`, so this is compatible.
+- `onclose` callback type is `((e: CloseEvent) => void)`. The implementation does not use the event argument, which is valid.
+- `AuthTokens.create` and `liveConnectConstraints` in `CreateAuthTokenConfig` exist and match the `gemini-provider.ts` usage.
+- `Modality.AUDIO` is exported from the SDK and used correctly.
+- API version `v1alpha` is the installed SDK's constrained-token API path and is consistent between the server provider and browser client.
+
+No invented API methods or unsupported features were detected.
+
+### Session lifecycle and cleanup audit
+
+- `createResources` / `CleanupScope` correctly disposes: microphone tracks, audio context, source/worklet/gain nodes, WebSocket session, abort controllers, timers, and playback source nodes — all in reverse registration order.
+- `generationRef` generation counter prevents stale callbacks from affecting later sessions.
+- No automatic reconnect is attempted.
+- 8-minute session cap plus remaining token lifetime cap are both applied.
+- `issuerSecret` is cleared before the Gemini connection begins.
+- No audio is written to disk; transcript and messages are React state only, cleared on `startAnother()` or component unmount.
+
+### Analytics integrity audit
+
+- `durationUnavailable: true` is set on every Gemini Live transcript entry; `analyzeResponse` returns `listeningDurationMs: null` and `estimatedSpeakingPaceWpm: null` for such entries.
+- Speaking pace is explicitly labelled "Unavailable" in the review UI.
+- Coach words are never added to `transcripts` (learner-only array); coach content goes into `messages` only.
+- `analytics.recognizedWordCount` and `analytics.recognizedFillerCount` count original finalized Gemini transcription only.
+
+### Verification results
+
+- `npm test` — passed: **152 tests**, 0 failed, across 16 test files (2026-11-28).
+- `npm run lint` — passed (2026-11-28).
+- `npm run typecheck` — passed after fix (2026-11-28).
+- `npm run build` — passed without `.env.local` after fix (2026-11-28). `/api/config` and `/api/voice/token` are dynamic; `/api/health` and the page routes build correctly.
+- `npm audit` — passed: 0 vulnerabilities (2026-11-28).
+- `npm audit --omit=dev` — passed: 0 vulnerabilities (2026-11-28).
+- `git diff --check` — passed (2026-11-28).
+- No development server, real microphone, or Gemini API call was used for this verification.
+
+### Manual browser acceptance tests still required
+
+No real Gemini Live or microphone session was run. The end-to-end provider audio-to-audio flow requires a consented, zero-cost manual check. See the step-by-step procedure in `API_TESTING.md` and the Gemini Live manual test procedure below.
+
+### Manual Gemini Live session procedure
+
+Before starting, verify that the Google account has free-tier access to `gemini-3.8-live`, confirm zero-cost operation, and have your private `.env.local` and local bearer secret ready. Do not enable billing.
+
+1. **Restore private configuration.** Copy your private `.env.local` (kept outside the workspace) back to `E:\Projects\SpeakMate\.env.local`. Confirm it sets `GEMINI_API_KEY`, `GEMINI_TOKEN_ISSUER_SECRET` (≥ 32 characters, URL-safe base64), and `GEMINI_LIVE_ENABLED=true`.
+2. **Start the development server.** Run `npm run dev` from the project root. Wait for `Ready on http://127.0.0.1:3000`.
+3. **Open the app.** Navigate to `http://127.0.0.1:3000` in a supported browser (Chromium-based recommended). Do not use Firefox for microphone AudioWorklet testing.
+4. **Select a scenario.** On the landing page, choose a scenario such as Campus Interview. Configure difficulty, language, and audience (if applicable). Select "Continue to Studio".
+5. **Select Gemini Live mode.** In the Studio, click **Gemini Live AI Coach** in the mode selector. The panel should load and display the privacy notice, the masked secret input, and the consent checkbox.
+6. **Check configuration.** Confirm the configuration notice shows "Maximum local session: 8 minutes…" and that the secret input is visible. If a "keyless fallback" notice appears instead, `GET /api/config` did not report `tokenIssuanceConfigured: true`. Check server logs and `.env.local`.
+7. **Enter the bearer secret.** Type your local issuer secret into the masked input. Do not paste the permanent `GEMINI_API_KEY` here.
+8. **Give privacy consent.** Read the data-use notice and tick the checkbox: "I understand that my microphone audio and conversation will be sent to Google for this Gemini Live session."
+9. **Start the session.** Click **Start Gemini Live practice**. The browser will request microphone permission — grant it. Status should progress: `requesting-permission` → `connecting` → `speaking`.
+10. **Listen to the coach.** You should hear a brief scenario introduction followed by the opening question spoken by the AI. If no audio plays within 15 seconds, check audio output devices and browser console for errors.
+11. **Respond naturally.** Speak your answer into the microphone. The live transcription panel should show your words as you speak. When finished, click **Done speaking**. Status should change to `speaking` as the coach formulates a reply.
+12. **Receive a contextual follow-up.** The coach should ask a relevant follow-up question. Continue the conversation for two or three exchanges.
+13. **Inspect the transcript panel.** Confirm learner and coach messages appear in separate labelled sections. Learner text shows "Your words · Gemini transcription"; coach text shows "Gemini coach".
+14. **Test an interruption.** While the coach is speaking, start speaking. The status should change to `listening` and coach audio should stop.
+15. **Finish the session.** Click **Finish session** or allow the 8-minute cap to expire. The session should transition to `completed` and the review panel should appear.
+16. **Review analytics.** Confirm: finalized learner words and filler counts are present; speaking pace shows "Unavailable — No reliable learner speaking duration is measured."; session duration in minutes:seconds is shown; completed response count is correct.
+17. **Verify microphone release.** Check the browser's address-bar microphone indicator. It should be inactive. The timer panel should show "Microphone: off".
+18. **Credential-free fallback.** Click **Switch to Browser Practice** or select the Browser Practice mode tab. Confirm that browser speech recognition and typed input remain available without entering any credentials.
+19. **Navigate away.** Confirm that browser navigation does not leave the microphone indicator active.
+
+### Troubleshooting
+
+| Symptom | Likely cause | Resolution |
+|---|---|---|
+| Secret input not visible | `tokenIssuanceConfigured: false` from `/api/config` | Check `.env.local` for `GEMINI_LIVE_ENABLED=true`, valid API key, and valid issuer secret; restart dev server |
+| Token request returns `401` | Bearer secret mismatch | Re-enter the secret exactly as set in `GEMINI_TOKEN_ISSUER_SECRET` |
+| Token request returns `503 GEMINI_LIVE_DISABLED` | Feature not enabled | Set `GEMINI_LIVE_ENABLED=true` in `.env.local` |
+| Token request returns `503 GEMINI_MODEL_UNAVAILABLE` | Account lacks access to `gemini-3.8-live` | Verify model access in Google AI Studio; check regional availability |
+| Token request returns `502 GEMINI_AUTHENTICATION_FAILED` | Invalid or revoked API key | Regenerate the API key in Google AI Studio; update `.env.local` |
+| No audio from coach | Audio context suspended or output muted | Check OS audio output; click anywhere on the page to unblock AudioContext; check browser console |
+| Microphone not captured | Worklet load failure | Confirm `public/live-audio-capture-worklet.js` exists; use a Chromium-based browser; check for security errors in console |
+| Connection times out at `connecting` | Network issue or model overloaded | Retry; check if Gemini Live is experiencing an outage; fall back to Browser Practice |
+| Session ends immediately with error | Token expired before connection | Reduce latency between token request and session start; ensure local clock is synchronized |
+| Learner transcript empty | VAD (voice activity detection) not triggering | Increase microphone gain; check that microphone is not muted at OS level; ensure `echoCancellation` is not suppressing your own voice |
+
+## Phase 7B manual acceptance test and final fixes — 2026-11-28
+
+### User-verified manual Gemini Live results
+
+- **Real-time voice conversation:** Live audio-to-audio Gemini session verified in the browser.
+- **Multilingual conversations tested:** English, Kannada, and Hindi conversations were manually tested with Gemini Live and succeeded. SpeakMate's practice configurator and token payload support `english` and `english-kannada` preferences only; dedicated Hindi configuration support is not implemented or claimed.
+- **Configuration switching:** Next.js server logs and manual testing confirmed switching between Campus Interview and Technical Project scenarios, Assisted and Independent difficulty, English and English–Kannada language preferences, and Recruiter audience configuration.
+- **Ephemeral token issuance:** Two independent `POST /api/voice/token` requests returned HTTP `200` in `726 ms` and `630 ms`. The Gemini SDK emitted a non-fatal warning that ephemeral token support is experimental; ephemeral token authentication remains enforced and no permanent client-side API keys are used.
+- **Completed session analytics & transcripts:** A completed Campus Interview session (3 minutes 31 seconds) produced 203 recognized learner words and 11 finalized learner responses (prior to the transcription-segment turn-aggregation fix below). Post-session analytics and editable transcripts worked, and speaking pace displayed as unavailable.
+
+### Final acceptance fixes applied
+
+1. **Mode-aware studio heading and configuration descriptions:** Updated `VoiceStudio` so selecting Gemini Live mode displays `Gemini Live conversation · optional generative AI` instead of `Scripted browser practice · no generative AI`, and updates the Support preference and Language descriptions to reflect the active mode accurately.
+2. **Start button microphone icon size:** Added `className="icon"` to the microphone `<Icon>` inside the `Start Gemini Live practice` button in `GeminiLivePractice` so it matches the 18px button icon sizing.
+3. **Session isolation:** Keyed `VoiceStudio` in `/studio` on the full serialized configuration (`scenario`, `difficulty`, `language`, and `audience`), reset Browser Practice when switching to Gemini Live mode, remounted/reset `GeminiLivePractice` across mode switches and configuration changes, added defensive `resetSessionState` across session starts/restarts (clearing timers, transcripts, analytics, refs, consent, secret, and audio playback/capture state), and added `cache: "no-store"` on `buildLiveTokenRequest`.
+4. **Finalized transcription segment over-counting fix:** Confirmed that `parseLiveServerMessage` ignored `inputTranscription.finished === false` and `GeminiLivePractice` committed a separate `completed` learner response on every `inputTranscription` chunk. Updated `live-protocol.ts` and `gemini-live-practice.tsx` with `advanceLiveTurn` to keep unfinished segments in draft and aggregate finalized segments within one learner conversational turn into a single learner response.
+5. **Regression tests:** Added 8 focused tests across `voice-studio.test.ts`, `live-protocol.test.ts`, and `live-session.test.ts` covering mode-specific headings/descriptions, Start button icon sizing, configuration/mode/fresh-session isolation, uncached token requests, `finished: false` handling, multi-segment turn aggregation, and coach interruption handling.
+
+### Automated verification results
+
+- `npm test` — passed: **160 tests**, 0 failed, across 16 test files.
+- `npm run lint` — passed.
+- `npm run typecheck` — passed.
+- `npm run build` — passed without `.env.local` or live Gemini API calls.
+- `git diff --check` — passed.

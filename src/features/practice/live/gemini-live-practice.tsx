@@ -18,11 +18,24 @@ import {
   PlaybackTimeline,
   StreamingLinearResampler,
 } from "./live-audio";
-import { isDuplicateFinalTranscript, mergeTranscriptText, parseLiveServerMessage } from "./live-protocol";
-import { CleanupScope, sanitizedLiveError, type LiveConnectionState } from "./live-session";
+import {
+  advanceLiveTurn,
+  createLiveTurnAccumulator,
+  mergeTranscriptText,
+  parseLiveServerMessage,
+  type LiveTurnAccumulator,
+} from "./live-protocol";
+import {
+  CleanupScope,
+  configurationIsolationKey,
+  createFreshLiveSessionSnapshot,
+  DEFAULT_LIVE_SESSION_LIMIT_MS,
+  sanitizedLiveError,
+  type LiveConnectionState,
+} from "./live-session";
 import { buildLiveTokenRequest, parseEphemeralLiveToken } from "./live-token";
 
-const MAX_SESSION_MS = 8 * 60 * 1_000;
+const MAX_SESSION_MS = DEFAULT_LIVE_SESSION_LIMIT_MS;
 const CONNECT_TIMEOUT_MS = 15_000;
 
 type LiveConversationMessage = { id: string; role: "learner" | "coach"; text: string; createdAt: number };
@@ -86,14 +99,18 @@ export function GeminiLivePractice({
   scenario,
   configuration,
   onSwitchToBrowser,
+  initialPublicConfig = null,
 }: {
   active: boolean;
   scenario: PracticeScenario;
   configuration: PracticeConfiguration;
   onSwitchToBrowser: () => void;
+  initialPublicConfig?: PublicLiveConfig | null;
 }) {
-  const [publicConfig, setPublicConfig] = useState<PublicLiveConfig | null>(null);
-  const [configState, setConfigState] = useState<"loading" | "ready" | "unavailable">("loading");
+  const [publicConfig, setPublicConfig] = useState<PublicLiveConfig | null>(initialPublicConfig);
+  const [configState, setConfigState] = useState<"loading" | "ready" | "unavailable">(
+    initialPublicConfig ? "ready" : "loading",
+  );
   const [issuerSecret, setIssuerSecret] = useState("");
   const [consentGiven, setConsentGiven] = useState(false);
   const [state, setState] = useState<LiveConnectionState>("idle");
@@ -108,9 +125,7 @@ export function GeminiLivePractice({
   const resourcesRef = useRef<LiveResources | null>(null);
   const generationRef = useRef(0);
   const sessionStartedAtRef = useRef<number | null>(null);
-  const inputDraftRef = useRef("");
-  const lastFinalLearnerRef = useRef("");
-  const coachDraftRef = useRef("");
+  const turnRef = useRef<LiveTurnAccumulator>(createLiveTurnAccumulator());
   const outputIsGeneratingRef = useRef(false);
   const audioSendEnabledRef = useRef(false);
   const timelineRef = useRef(new PlaybackTimeline());
@@ -119,6 +134,9 @@ export function GeminiLivePractice({
   const stateRef = useRef(state);
   const transcriptCountRef = useRef(0);
   const sessionLimitRef = useRef(MAX_SESSION_MS);
+  const wasActiveRef = useRef(active);
+  const configKey = configurationIsolationKey(configuration);
+  const configKeyRef = useRef(configKey);
 
   useEffect(() => { stateRef.current = state; }, [state]);
 
@@ -133,13 +151,11 @@ export function GeminiLivePractice({
     if (resourcesRef.current === resources) resourcesRef.current = null;
   }, []);
 
-  const finalizeLearner = useCallback((text: string, completion: "completed" | "incomplete") => {
+  const commitLearnerEntry = useCallback((id: string, text: string, completion: "completed" | "incomplete") => {
     const cleaned = text.trim();
-    setLearnerDraft("");
-    inputDraftRef.current = "";
     if (!cleaned) return;
     const entry: TranscriptEntry = {
-      id: randomId(),
+      id,
       promptIndex: transcriptCountRef.current,
       prompt: scenario.initialPrompt,
       text: cleaned,
@@ -157,13 +173,57 @@ export function GeminiLivePractice({
     setMessages((current) => [...current, { id: entry.id, role: "learner", text: cleaned, createdAt: entry.createdAt }]);
   }, [scenario.initialPrompt]);
 
-  const finalizeCoach = useCallback(() => {
-    const cleaned = coachDraftRef.current.trim();
-    coachDraftRef.current = "";
+  const amendLearnerEntry = useCallback((id: string, appendText: string) => {
+    const addition = appendText.trim();
+    if (!addition) return;
+    setTranscripts((current) => current.map((entry) => {
+      if (entry.id !== id) return entry;
+      const mergedOriginal = mergeTranscriptText(entry.originalText ?? entry.text, addition);
+      const mergedText = entry.corrected ? entry.text : mergedOriginal;
+      return { ...entry, originalText: mergedOriginal, text: mergedText };
+    }));
+    setMessages((current) => current.map((message) => (
+      message.id === id
+        ? { ...message, text: mergeTranscriptText(message.text, addition) }
+        : message
+    )));
+  }, []);
+
+  const commitCoachMessage = useCallback((text: string) => {
+    const cleaned = text.trim();
     if (!cleaned) return;
     const item = { id: randomId(), role: "coach" as const, text: cleaned, createdAt: Date.now() };
     setMessages((current) => [...current, item]);
   }, []);
+
+  const resetSessionState = useCallback((clearConsentAndSecret: boolean) => {
+    generationRef.current += 1;
+    const resources = resourcesRef.current;
+    if (resources) release(resources);
+    const fresh = createFreshLiveSessionSnapshot();
+    setState(fresh.state);
+    setErrorMessage(fresh.errorMessage);
+    setNotice(fresh.notice);
+    setMessages(fresh.messages);
+    setTranscripts(fresh.transcripts);
+    setLearnerDraft(fresh.learnerDraft);
+    setElapsedMs(fresh.elapsedMs);
+    setSessionLimitMs(fresh.sessionLimitMs);
+    setManualEndRequested(fresh.manualEndRequested);
+    if (clearConsentAndSecret) {
+      setConsentGiven(fresh.consentGiven);
+      setIssuerSecret(fresh.issuerSecret);
+    }
+    sessionStartedAtRef.current = null;
+    turnRef.current = createLiveTurnAccumulator();
+    outputIsGeneratingRef.current = false;
+    audioSendEnabledRef.current = false;
+    timelineRef.current = new PlaybackTimeline();
+    resamplerRef.current = null;
+    chunkBufferRef.current = null;
+    transcriptCountRef.current = 0;
+    sessionLimitRef.current = MAX_SESSION_MS;
+  }, [release]);
 
   const stopPlayback = useCallback((resources: LiveResources, atTime: number) => {
     timelineRef.current.interrupt(atTime);
@@ -180,8 +240,17 @@ export function GeminiLivePractice({
     generationRef.current += 1;
     const resources = resourcesRef.current;
     if (resources) release(resources);
-    if (inputDraftRef.current.trim()) finalizeLearner(inputDraftRef.current, "incomplete");
-    finalizeCoach();
+    const pendingTurn = turnRef.current;
+    if (pendingTurn.learnerDraft.trim() && pendingTurn.committedLearnerEntryId === null) {
+      const completion = finalState === "completed" && pendingTurn.hasFinalSegment && !pendingTurn.hasUnfinishedSegment
+        ? "completed"
+        : "incomplete";
+      commitLearnerEntry(randomId(), pendingTurn.learnerDraft, completion);
+    }
+    if (pendingTurn.coachDraft.trim()) commitCoachMessage(pendingTurn.coachDraft);
+    turnRef.current = createLiveTurnAccumulator();
+    setLearnerDraft("");
+    outputIsGeneratingRef.current = false;
     audioSendEnabledRef.current = false;
     setManualEndRequested(false);
     setState(finalState);
@@ -190,7 +259,7 @@ export function GeminiLivePractice({
     if (message) setErrorMessage(message);
     if (finalState === "completed") setNotice("Session audio and transcript stayed in this page session. Nothing was saved to your device by SpeakMate.");
     if (finalState === "cancelled") setNotice("Live session stopped and microphone access was released.");
-  }, [finalizeCoach, finalizeLearner, release]);
+  }, [commitCoachMessage, commitLearnerEntry, release]);
 
   const armResponseTimeout = useCallback((resources: LiveResources, timeoutMs = 45_000) => {
     if (resources.responseTimer !== undefined) window.clearTimeout(resources.responseTimer);
@@ -218,12 +287,18 @@ export function GeminiLivePractice({
   }, [configState]);
 
   useEffect(() => {
-    if (active || !resourcesRef.current) return;
-    if (["requesting-permission", "connecting", "listening", "speaking", "finishing"].includes(stateRef.current)) {
-      generationRef.current += 1;
-      finishSession("cancelled");
+    if (wasActiveRef.current && !active) {
+      resetSessionState(true);
     }
-  }, [active, finishSession]);
+    wasActiveRef.current = active;
+  }, [active, resetSessionState]);
+
+  useEffect(() => {
+    if (configKeyRef.current !== configKey) {
+      configKeyRef.current = configKey;
+      resetSessionState(true);
+    }
+  }, [configKey, resetSessionState]);
 
   useEffect(() => () => {
     generationRef.current += 1;
@@ -259,22 +334,11 @@ export function GeminiLivePractice({
 
   async function startSession(): Promise<void> {
     if (!consentGiven || !issuerSecret.trim() || !publicConfig?.tokenIssuanceConfigured) return;
+    const capturedSecret = issuerSecret;
+    resetSessionState(false);
     const runId = ++generationRef.current;
     const resources = createResources();
     resourcesRef.current = resources;
-    setErrorMessage(null);
-    setNotice(null);
-    setMessages([]);
-    setTranscripts([]);
-    transcriptCountRef.current = 0;
-    setLearnerDraft("");
-    setElapsedMs(0);
-    setSessionLimitMs(MAX_SESSION_MS);
-    sessionLimitRef.current = MAX_SESSION_MS;
-    setManualEndRequested(false);
-    inputDraftRef.current = "";
-    lastFinalLearnerRef.current = "";
-    coachDraftRef.current = "";
     setState("requesting-permission");
 
     try {
@@ -318,7 +382,7 @@ export function GeminiLivePractice({
         });
       };
 
-      const secret = issuerSecret;
+      const secret = capturedSecret;
       setIssuerSecret("");
       resources.setupTimer = window.setTimeout(() => resources.fetchAbort?.abort(), CONNECT_TIMEOUT_MS);
       let response: Response;
@@ -381,24 +445,23 @@ export function GeminiLivePractice({
               liveResources.responseTimer = undefined;
             }
 
-            if (parsed.inputInterim) {
-              lastFinalLearnerRef.current = "";
-              inputDraftRef.current = mergeTranscriptText(inputDraftRef.current, parsed.inputInterim);
-              setLearnerDraft(inputDraftRef.current);
-            }
-            if (parsed.inputFinal && !isDuplicateFinalTranscript(inputDraftRef.current, parsed.inputFinal, lastFinalLearnerRef.current)) {
-              const completeText = mergeTranscriptText(inputDraftRef.current, parsed.inputFinal);
-              lastFinalLearnerRef.current = completeText;
-              finalizeLearner(completeText, "completed");
-            }
-            if (parsed.coachText) {
-              coachDraftRef.current = mergeTranscriptText(coachDraftRef.current, parsed.coachText);
-            }
             if (parsed.interrupted) {
               stopPlayback(liveResources, liveResources.context?.currentTime ?? 0);
               setState("listening");
               setManualEndRequested(false);
               audioSendEnabledRef.current = true;
+            }
+            const reduction = advanceLiveTurn(turnRef.current, parsed, randomId);
+            turnRef.current = reduction.state;
+            setLearnerDraft(reduction.state.learnerDraft);
+            for (const entry of reduction.learnerEntriesToCommit) {
+              commitLearnerEntry(entry.id, entry.text, entry.completion);
+            }
+            if (reduction.learnerEntryToAmend) {
+              amendLearnerEntry(reduction.learnerEntryToAmend.id, reduction.learnerEntryToAmend.appendText);
+            }
+            for (const coachText of reduction.coachMessagesToCommit) {
+              commitCoachMessage(coachText);
             }
             if (parsed.audioParts.length) {
               outputIsGeneratingRef.current = true;
@@ -407,10 +470,6 @@ export function GeminiLivePractice({
             }
             if (parsed.generationComplete || parsed.turnComplete) {
               outputIsGeneratingRef.current = false;
-              if (parsed.turnComplete) {
-                finalizeCoach();
-                lastFinalLearnerRef.current = "";
-              }
               if (!liveResources.playbackSources.size) setState("listening");
               if (parsed.turnComplete) {
                 setManualEndRequested(false);
@@ -500,21 +559,7 @@ export function GeminiLivePractice({
   }
 
   function startAnother(): void {
-    setState("idle");
-    setErrorMessage(null);
-    setNotice(null);
-    setMessages([]);
-    setTranscripts([]);
-    transcriptCountRef.current = 0;
-    setLearnerDraft("");
-    setElapsedMs(0);
-    sessionStartedAtRef.current = null;
-    setConsentGiven(false);
-    setIssuerSecret("");
-    sessionStartedAtRef.current = null;
-    inputDraftRef.current = "";
-    lastFinalLearnerRef.current = "";
-    coachDraftRef.current = "";
+    resetSessionState(true);
   }
 
   const analytics = analyzePracticeSession({
@@ -609,7 +654,7 @@ export function GeminiLivePractice({
                   </>
                 ) : (
                   <button className="button button--primary" disabled={!canStart} onClick={() => void startSession()} type="button">
-                    <Icon name="mic" /> Start Gemini Live practice
+                    <Icon className="icon" name="mic" /> Start Gemini Live practice
                   </button>
                 )}
                 <button className="button button--outline" onClick={onSwitchToBrowser} type="button">Use Browser Practice</button>
